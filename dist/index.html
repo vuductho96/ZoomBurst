@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#121611">
+<title>ZOMBURST</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23121611'/%3E%3Cpath fill='%23daed9b' d='M16 3l3 9 9-3-6 7 6 7-9-3-3 9-3-9-9 3 6-7-6-7 9 3z'/%3E%3C/svg%3E">
+  <script type="module" crossorigin src="./assets/index-Dq4pRtLS.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-BmC6JwdZ.css">
+</head>
+<body>
+<main class="game">
+  <header class="mast">
+    <div class="wordmark"><span aria-hidden="true">✷</span> ZOMBURST</div>
+    <button class="quiet" id="pause" hidden><span aria-hidden="true">Ⅱ</span> <span>Pause</span></button>
+  </header>
+  <section class="hud" aria-label="Run status" hidden>
+    <div><small>Time left</small><strong id="time">5:00</strong></div>
+    <div><small>Kills</small><strong id="kills">0</strong></div>
+    <div><small>Pending gold</small><strong id="gold">0</strong></div>
+    <div><small id="level">Level 1</small><progress id="xp" aria-label="Experience" max="12" value="0"></progress></div>
+    <div class="infection"><small id="infection-label">Infection · Stable</small><div><progress id="infection" aria-label="Infection" max="100" value="0"></progress><strong id="infection-value">0%</strong></div></div>
+  </section>
+  <section id="field" aria-label="Game arena">
+    <canvas id="arena" aria-label="Hold and drag across zombies to detonate them"></canvas>
+    <div class="combo" id="combo" hidden><strong></strong><small>COMBO</small><progress aria-label="Combo time remaining" max="1" value="1"></progress></div>
+    <div id="skill-notice" class="skill-notice" role="status" hidden></div>
+    <div class="overlay" id="overlay">
+      <section id="panel" class="panel" aria-labelledby="panel-title"></section>
+    </div>
+  </section>
+  <section id="skill-controls" aria-label="Active skills and voice casting" hidden>
+    <div id="skill-bar" aria-label="Active skills"></div>
+    <div class="voice-panel">
+      <div class="mic-line">
+        <button id="mic-toggle" type="button" aria-label="Enable microphone" aria-describedby="mic-privacy" aria-pressed="false">Mic off</button>
+        <span id="mic-status" role="status">OFF</span>
+        <span id="mic-language">EN</span>
+      </div>
+      <output id="voice-command" aria-label="Last recognized command">No command yet</output>
+      <p id="mic-privacy">Voice can send audio to your browser’s service and may need internet.</p>
+    </div>
+  </section>
+  <footer><span>HOLD + DRAG TO DETONATE</span><span>LOCAL ARCADE</span></footer>
+</main>
+</body>
+</html>

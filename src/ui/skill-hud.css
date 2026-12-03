@@ -1,0 +1,127 @@
+.game {
+  grid-template-rows: auto auto minmax(0, 1fr) auto auto;
+}
+footer { grid-row: 5; }
+#skill-controls {
+  grid-row: 4;
+  display: grid;
+  grid-template-columns: minmax(0, 1.65fr) minmax(235px, 1fr);
+  gap: 8px;
+}
+#skill-bar {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.skill-button {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-rows: auto auto auto;
+  gap: 1px 7px;
+  align-items: center;
+  text-align: left;
+  padding: 6px 9px;
+  border-color: #485244;
+  border-top-color: var(--skill);
+  background: #232b22;
+  color: var(--text);
+  min-height: 50px;
+  touch-action: manipulation;
+}
+.skill-button:disabled, #mic-toggle:disabled { cursor: default; }
+.skill-button:disabled { opacity: 0.65; }
+.skill-icon { grid-row: 1 / span 2; color: var(--skill); font-size: 22px; line-height: 1; }
+.skill-name { font-size: 13px; font-weight: 850; }
+.skill-button kbd {
+  justify-self: end;
+  border: 1px solid #586255;
+  border-radius: 3px;
+  padding: 0 4px;
+  font-size: 10px;
+  color: var(--muted);
+}
+.skill-status {
+  font: 750 10px ui-monospace, monospace;
+  grid-column: 2 / 4;
+  color: var(--skill);
+}
+.skill-button[data-ready=false] .skill-status { color: var(--muted); }
+.skill-button progress { grid-column: 1 / -1; height: 3px; color: var(--skill); }
+.voice-panel {
+  display: grid;
+  align-content: center;
+  gap: 2px;
+  min-width: 0;
+  padding: 4px 8px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--panel);
+}
+.mic-line { display: flex; align-items: center; gap: 7px; min-width: 0; }
+#mic-toggle { min-height: 28px; padding: 2px 8px; font-size: 11px; white-space: nowrap; touch-action: manipulation; }
+#mic-toggle[aria-pressed=true] { border-color: #94b77c; color: var(--lime); }
+#mic-status, #mic-language { font: 750 10px ui-monospace, monospace; color: var(--muted); }
+#mic-status[data-state=LISTENING], #mic-status[data-state=RECOGNIZING] { color: var(--lime); }
+#mic-status[data-state="PERMISSION DENIED"], #mic-status[data-state=ERROR] { color: #ffab91; }
+#mic-language { margin-left: auto; }
+#voice-command {
+  color: var(--text);
+  font-size: 11px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#mic-privacy, .settings-privacy { color: var(--muted); font-size: 10px; line-height: 1.25; }
+.settings-privacy { font-size: 12px; text-align: left; margin: 0 0 12px; }
+.settings select {
+  font: inherit;
+  padding: 4px 8px;
+  color: var(--text);
+  background: #252d22;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+}
+.settings select:focus-visible { outline: 2px solid var(--orange); outline-offset: 2px; }
+.skill-notice {
+  position: absolute;
+  left: 50%;
+  bottom: 14px;
+  transform: translateX(-50%);
+  pointer-events: none;
+  border: 1px solid #60684d;
+  border-radius: 4px;
+  padding: 6px 9px;
+  background: #151b14ed;
+  color: var(--text);
+  white-space: nowrap;
+  font: 750 11px ui-monospace, monospace;
+}
+@media(max-width:620px) {
+  #skill-controls { grid-template-columns: minmax(0, 1fr); gap: 5px; }
+  .voice-panel { grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: 7px; }
+  #mic-privacy { grid-column: 1 / -1; }
+  #voice-command { text-align: right; }
+  #mic-language { margin-left: 0; }
+  #mic-toggle { min-height: 36px; }
+  .skill-button { gap: 2px 5px; padding-inline: 6px; }
+  .skill-icon { font-size: 17px; }
+  .skill-name { font-size: 12px; }
+  .skill-button kbd { padding-inline: 2px; }
+}
+@media(max-width:345px) {
+  .skill-button kbd { font-size: 9px; }
+  .skill-button { column-gap: 3px; }
+  .skill-name { font-size: 11px; }
+}
+@media(max-height:480px) and (orientation:landscape) {
+  #skill-controls { grid-template-columns: minmax(0, 1.7fr) minmax(240px, 1fr); gap: 6px; }
+  .skill-button { min-height: 45px; padding-block: 4px; }
+  .voice-panel { display: grid; grid-template-columns: 1fr; gap: 1px; padding-block: 2px; }
+  #voice-command { text-align: left; }
+  #mic-toggle { min-height: 24px; }
+  #mic-language { margin-left: auto; }
+}
+@media(max-height:480px) and (orientation:landscape) and (max-width:610px) {
+  #skill-controls { grid-template-columns: minmax(0, 1.4fr) minmax(170px, 1fr); }
+  #mic-privacy { font-size: 9px; }
+}
