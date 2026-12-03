@@ -1,0 +1,215 @@
+{
+  "passed": true,
+  "frames": [
+    {
+      "frame": 1,
+      "coverage": 0.23265190972222222,
+      "backgroundLeak": 0.0,
+      "foregroundRetention": 0.9999641180038452,
+      "passed": true
+    },
+    {
+      "frame": 2,
+      "coverage": 0.233046875,
+      "backgroundLeak": 0.0,
+      "foregroundRetention": 0.9999998211860657,
+      "passed": true
+    },
+    {
+      "frame": 3,
+      "coverage": 0.23341145833333332,
+      "backgroundLeak": 0.0,
+      "foregroundRetention": 1.0,
+      "passed": true
+    },
+    {
+      "frame": 4,
+      "coverage": 0.23417100694444445,
+      "backgroundLeak": 1.8717828731867104e-05,
+      "foregroundRetention": 0.9999756217002869,
+      "passed": true
+    },
+    {
+      "frame": 5,
+      "coverage": 0.2340234375,
+      "backgroundLeak": 7.488112621213822e-05,
+      "foregroundRetention": 1.0,
+      "passed": true
+    },
+    {
+      "frame": 6,
+      "coverage": 0.23412760416666667,
+      "backgroundLeak": 0.0,
+      "foregroundRetention": 1.0,
+      "passed": true
+    },
+    {
+      "frame": 7,
+      "coverage": 0.2341579861111111,
+      "backgroundLeak": 0.0,
+      "foregroundRetention": 1.0,
+      "passed": true
+    },
+    {
+      "frame": 8,
+      "coverage": 0.23347222222222222,
+      "backgroundLeak": 1.8766303225927524e-05,
+      "foregroundRetention": 1.0,
+      "passed": true
+    },
+    {
+      "frame": 9,
+      "coverage": 0.23161458333333335,
+      "backgroundLeak": 0.0,
+      "foregroundRetention": 1.0,
+      "passed": true
+    },
+    {
+      "frame": 10,
+      "coverage": 0.23059895833333333,
+      "backgroundLeak": 0.0,
+      "foregroundRetention": 0.999997079372406,
+      "passed": true
+    },
+    {
+      "frame": 11,
+      "coverage": 0.23043402777777777,
+      "backgroundLeak": 0.0,
+      "foregroundRetention": 1.0,
+      "passed": true
+    },
+    {
+      "frame": 12,
+      "coverage": 0.23153645833333333,
+      "backgroundLeak": 1.8935090509732637e-05,
+      "foregroundRetention": 1.0,
+      "passed": true
+    },
+    {
+      "frame": 13,
+      "coverage": 0.23023003472222223,
+      "backgroundLeak": 0.0,
+      "foregroundRetention": 1.0,
+      "passed": true
+    },
+    {
+      "frame": 14,
+      "coverage": 0.23041666666666666,
+      "backgroundLeak": 0.0,
+      "foregroundRetention": 1.0,
+      "passed": true
+    },
+    {
+      "frame": 15,
+      "coverage": 0.23125868055555557,
+      "backgroundLeak": 3.790535034020052e-05,
+      "foregroundRetention": 1.0,
+      "passed": true
+    },
+    {
+      "frame": 16,
+      "coverage": 0.23261284722222222,
+      "backgroundLeak": 3.769246716043799e-05,
+      "foregroundRetention": 1.0,
+      "passed": true
+    },
+    {
+      "frame": 17,
+      "coverage": 0.23312065972222223,
+      "backgroundLeak": 0.0,
+      "foregroundRetention": 1.0,
+      "passed": true
+    },
+    {
+      "frame": 18,
+      "coverage": 0.23138020833333334,
+      "backgroundLeak": 5.680419593660652e-05,
+      "foregroundRetention": 1.0,
+      "passed": true
+    },
+    {
+      "frame": 19,
+      "coverage": 0.22520833333333334,
+      "backgroundLeak": 5.8322640849177654e-05,
+      "foregroundRetention": 1.0,
+      "passed": true
+    },
+    {
+      "frame": 20,
+      "coverage": 0.21971788194444444,
+      "backgroundLeak": 0.0,
+      "foregroundRetention": 1.0,
+      "passed": true
+    },
+    {
+      "frame": 21,
+      "coverage": 0.2145138888888889,
+      "backgroundLeak": 2.0414829332026784e-05,
+      "foregroundRetention": 1.0,
+      "passed": true
+    },
+    {
+      "frame": 22,
+      "coverage": 0.20745225694444444,
+      "backgroundLeak": 0.0,
+      "foregroundRetention": 1.0,
+      "passed": true
+    },
+    {
+      "frame": 23,
+      "coverage": 0.2049826388888889,
+      "backgroundLeak": 0.0,
+      "foregroundRetention": 1.0,
+      "passed": true
+    },
+    {
+      "frame": 24,
+      "coverage": 0.20378038194444445,
+      "backgroundLeak": 2.145922746781116e-05,
+      "foregroundRetention": 1.0,
+      "passed": true
+    },
+    {
+      "frame": 25,
+      "coverage": 0.20445746527777778,
+      "backgroundLeak": 2.141648641123937e-05,
+      "foregroundRetention": 1.0,
+      "passed": true
+    },
+    {
+      "frame": 26,
+      "coverage": 0.20754774305555557,
+      "backgroundLeak": 0.0,
+      "foregroundRetention": 1.0,
+      "passed": true
+    },
+    {
+      "frame": 27,
+      "coverage": 0.215,
+      "backgroundLeak": 0.0,
+      "foregroundRetention": 1.0,
+      "passed": true
+    },
+    {
+      "frame": 28,
+      "coverage": 0.22088541666666667,
+      "backgroundLeak": 1.9810610563017552e-05,
+      "foregroundRetention": 1.0,
+      "passed": true
+    },
+    {
+      "frame": 29,
+      "coverage": 0.2275998263888889,
+      "backgroundLeak": 1.9246314330805652e-05,
+      "foregroundRetention": 1.0,
+      "passed": true
+    },
+    {
+      "frame": 30,
+      "coverage": 0.23076822916666667,
+      "backgroundLeak": 0.0,
+      "foregroundRetention": 1.0,
+      "passed": true
+    }
+  ]
+}
