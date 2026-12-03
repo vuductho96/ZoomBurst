@@ -1,1 +1,140 @@
-<!doctype html><meta charset="utf-8"><title>Sprite preview</title><style>body{background:#17181c;color:#eee;font:16px system-ui;text-align:center}button,select,input{margin:6px;padding:7px}#stage{margin:12px auto;max-width:90vw;width:max-content;background:repeating-conic-gradient(#777 0% 25%,#aaa 0% 50%) 0/24px 24px}img{display:block;max-width:90vw;max-height:65vh;object-fit:contain}</style><h2>Sprite QA — GIF frames</h2><button id="play">Pause</button><select id="bg"><option value="">Checkerboard</option><option value="#fff">White</option><option value="#111">Black</option><option value="#00b34e">Green</option></select><select id="speed"><option value="1">1x</option><option value="0.5">0.5x</option><option value="2">2x</option></select><div id="stage"><img id="sprite"></div><input id="seek" type="range" min="0" value="0"><span id="label"></span><script>const frames=__FRAMES__;let i=0,run=true,timer;const el=document.getElementById("sprite"),seek=document.getElementById("seek"),label=document.getElementById("label"),play=document.getElementById("play"),speed=document.getElementById("speed");seek.max=frames.length-1;const images=frames.map(f=>{const im=new Image();im.src=f.file;return im});function show(){el.src=frames[i].file;seek.value=i;label.textContent=(i+1)+" / "+frames.length+" — "+frames[i].durationMs+" ms"}function tick(){clearTimeout(timer);show();if(run)timer=setTimeout(()=>{i=(i+1)%frames.length;tick()},frames[i].durationMs/Number(speed.value))}play.onclick=()=>{run=!run;play.textContent=run?"Pause":"Play";tick()};seek.oninput=()=>{run=false;play.textContent="Play";i=Number(seek.value);tick()};speed.onchange=tick;document.getElementById("bg").onchange=e=>document.getElementById("stage").style.background=e.target.value;tick();</script>
+<!doctype html>
+<html lang="vi">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kiểm tra sprite ZoomBurst</title>
+<style>
+  :root { color-scheme: dark; font: 15px system-ui, sans-serif; background: #171a22; color: #eef0f6 }
+  body { max-width: 1120px; margin: 0 auto; padding: 24px }
+  h1 { font-size: 1.5rem; margin: 0 0 8px }
+  h2 { font-size: 1rem; margin: 0 0 10px }
+  .controls, .timeline { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 16px 0 }
+  button, select, input { font: inherit }
+  button, select { border: 1px solid #67728a; background: #2c3446; color: inherit; padding: 6px 9px; border-radius: 4px }
+  button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid #92d6ff; outline-offset: 3px }
+  label { display: inline-flex; gap: 5px; align-items: center }
+  .columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px }
+  .panel { background: #232836; border-radius: 6px; padding: 12px; min-width: 0 }
+  .viewport { height: min(55vh, 480px); min-height: 190px; overflow: auto; background: var(--background, repeating-conic-gradient(#545967 0% 25%, #858b9a 0% 50%) 0/20px 20px) }
+  .art { position: relative; margin: 0 auto; width: max-content; line-height: 0 }
+  .art img { image-rendering: pixelated; display: block }
+  .pivot { position: absolute; color: #fbce58; text-shadow: 0 0 2px #000; transform: translate(-50%, -50%); line-height: 1; pointer-events: none }
+  .bounds { position: absolute; inset: 0; outline: 1px dashed #fbce58; outline-offset: -1px; pointer-events: none }
+  #seek { flex: 1; min-width: 180px }
+  #status { min-height: 1.5em; color: #f6d482 }
+  @media (max-width: 680px) { body { padding: 12px } .columns { grid-template-columns: 1fr } .viewport { height: 30vh } }
+</style>
+<h1>Kiểm tra sprite</h1>
+<div id="summary"></div>
+<div class="controls">
+  <button id="play" type="button">Phát</button>
+  <button id="back" type="button" aria-label="Frame trước">←</button>
+  <button id="next" type="button" aria-label="Frame sau">→</button>
+  <label>Tốc độ <select id="speed"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select></label>
+  <label>Zoom <select id="zoom"><option value="1">100%</option><option value="2">200%</option><option value="4">400%</option><option value="8">800%</option></select></label>
+  <label>Nền <select id="background"><option value="">Ô caro</option><option value="#fff">Trắng</option><option value="#111">Đen</option><option value="custom">Tùy chọn</option></select></label>
+  <input id="color" type="color" aria-label="Màu nền tùy chọn" value="#176f58" hidden>
+  <label><input type="checkbox" id="alpha"> Alpha</label>
+  <label><input type="checkbox" id="overlay"> Pivot và khung</label>
+  <label id="interpolation-control"><input type="checkbox" id="originals"> Chỉ frame gốc</label>
+</div>
+<main class="columns">
+  <section class="panel"><h2>GIF nguồn</h2><div class="viewport"><div class="art"><img id="source" alt="Frame gốc"></div></div></section>
+  <section class="panel"><h2>Sprite runtime</h2><div class="viewport"><div class="art"><img id="runtime" alt="Sprite đã xử lý"><span class="pivot" id="pivot" hidden>✚</span><span class="bounds" id="bounds" hidden></span></div></div></section>
+</main>
+<div class="timeline"><input id="seek" type="range" min="0" value="0" aria-label="Frame"><output id="frame-label"></output></div>
+<div id="status"></div>
+<output id="pixel" aria-live="polite"></output>
+<script type="application/json" id="animation">__ANIMATION__</script>
+<script>
+  const meta = JSON.parse(document.getElementById("animation").textContent);
+  const get = id => document.getElementById(id);
+  const src = get("source"), runtime = get("runtime"), seek = get("seek");
+  const actual = meta.frames;
+  const original = actual.filter(frame => !frame.interpolated).map(frame => ({
+    ...frame, durationMs: meta.sourceFrames[frame.sourceIndex].durationMs
+  }));
+  let frames = actual, index = 0, timer, running = false, sampleRequest = 0;
+  const checker = "repeating-conic-gradient(#545967 0% 25%, #858b9a 0% 50%) 0/20px 20px";
+  get("summary").textContent = `${meta.width}×${meta.height} px · ${meta.frameCount} frame · ${meta.totalDurationMs} ms · ${meta.profile}`;
+  get("interpolation-control").hidden = actual.length === original.length;
+  function show() {
+    const frame = frames[index], scale = Number(get("zoom").value);
+    seek.max = frames.length - 1;
+    seek.value = index;
+    for (const image of [src, runtime]) {
+      image.width = meta.width * scale;
+      image.height = meta.height * scale;
+    }
+    src.src = frame.sourceFile;
+    runtime.src = get("alpha").checked ? frame.alphaFile : frame.file;
+    get("frame-label").value = `${index + 1}/${frames.length} · ${frame.durationMs} ms`;
+    get("status").textContent = [frame.interpolated ? "Frame nội suy" : "", frame.qaStatus !== "PASS" ? frame.qaStatus : ""].filter(Boolean).join(" · ");
+    get("pivot").style.left = `${meta.pivot.x * scale}px`;
+    get("pivot").style.top = `${meta.pivot.y * scale}px`;
+    get("pivot").hidden = get("bounds").hidden = !get("overlay").checked;
+  }
+  function schedule() {
+    clearTimeout(timer);
+    show();
+    if (running) timer = setTimeout(() => {
+      index = (index + 1) % frames.length;
+      schedule();
+    }, Math.max(4, frames[index].durationMs / Number(get("speed").value)));
+  }
+  function pause() {
+    running = false;
+    get("play").textContent = "Phát";
+    clearTimeout(timer);
+  }
+  get("play").onclick = () => {
+    running = !running;
+    get("play").textContent = running ? "Tạm dừng" : "Phát";
+    schedule();
+  };
+  function step(delta) { pause(); index = (index + delta + frames.length) % frames.length; show(); }
+  get("back").onclick = () => step(-1);
+  get("next").onclick = () => step(1);
+  seek.oninput = () => { pause(); index = Number(seek.value); show(); };
+  get("speed").onchange = schedule;
+  for (const id of ["zoom", "alpha", "overlay"]) get(id).onchange = show;
+  get("originals").onchange = () => {
+    pause();
+    const sourceIndex = frames[index].sourceIndex;
+    frames = get("originals").checked ? original : actual;
+    index = frames.findIndex(frame => frame.sourceIndex === sourceIndex);
+    show();
+  };
+  function background() {
+    const selection = get("background").value;
+    get("color").hidden = selection !== "custom";
+    document.documentElement.style.setProperty("--background", selection === "custom" ? get("color").value : selection || checker);
+  }
+  get("background").onchange = get("color").oninput = background;
+  runtime.onclick = event => {
+    pause();
+    const request = ++sampleRequest, frame = frames[index], box = runtime.getBoundingClientRect();
+    const x = Math.floor((event.clientX - box.left) * meta.width / box.width);
+    const y = Math.floor((event.clientY - box.top) * meta.height / box.height);
+    const script = document.createElement("script");
+    script.src = frame.pixelFile;
+    script.onerror = () => { get("pixel").value = `Pixel ${x}, ${y}: không đọc được dữ liệu`; script.remove(); };
+    script.onload = () => {
+      const image = new Image();
+      image.onload = () => {
+        if (request !== sampleRequest) return;
+        const canvas = document.createElement("canvas");
+        canvas.width = canvas.height = 1;
+        const context = canvas.getContext("2d");
+        context.drawImage(image, x, y, 1, 1, 0, 0, 1, 1);
+        const rgba = Array.from(context.getImageData(0, 0, 1, 1).data);
+        get("pixel").value = `Pixel ${x}, ${y} · RGBA ${rgba.join(", ")}`;
+      };
+      image.src = window.previewPixelSource;
+      script.remove();
+    };
+    document.head.appendChild(script);
+  };
+  show();
+</script>
+</html>

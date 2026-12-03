@@ -1,51 +1,102 @@
 param(
-    [string]$InputFile, [string]$OutputDir, [int]$Scale=2, [int]$Tolerance=48,
-    [int]$Sharpen=85, [switch]$AutoColor, [switch]$NoOpen
+    [string]$InputFile,
+    [string]$OutputDir,
+    [string]$BatchManifest,
+    [string]$CacheDir,
+    [string]$CancelFile,
+    [string]$PauseFile,
+    [ValidateSet('Auto','CPU','GPU')][string]$Device = 'CPU',
+    [ValidateSet('Fast','Balanced','Ultra','Pixel-Art')][string]$Profile = 'Balanced',
+    [ValidateSet('AnimeSharp','UltraSharp')][string]$Model = 'AnimeSharp',
+    [ValidateSet(1,2,4)][int]$Interpolation = 1,
+    [ValidateRange(0,4)][int]$Scale = 0,
+    [ValidateRange(5,150)][int]$Tolerance = 48,
+    [ValidateRange(-1,200)][int]$Sharpen = -1,
+    [ValidateRange(-1,100)][int]$Denoise = -1,
+    [ValidateRange(0,100)][int]$Despill = 100,
+    [ValidateRange(-1,100)][int]$Antialias = -1,
+    [ValidateRange(0,128)][int]$Padding = 16,
+    [ValidateSet(256,512,1024,2048,4096,8192)][int]$AtlasSize = 4096,
+    [ValidateSet('PNG','WebP')][string]$RuntimeFormat = 'PNG',
+    [ValidateSet('Profile','On','Off')][string]$Temporal = 'Profile',
+    [ValidateRange(0,1)][double]$MaxBackgroundLeak,
+    [string]$Target,
+    [string]$Background,
+    [string]$RifeExe,
+    [string]$RifeModel,
+    [ValidateSet('CPU','GPU')][string]$RifeDevice = 'CPU',
+    [switch]$NoQA,
+    [switch]$AutoColor,
+    [switch]$NoOpen
 )
-$ErrorActionPreference='Stop'
-$cache=Join-Path $env:LOCALAPPDATA 'ZoomBurstAI'
-$python=Join-Path $cache 'env\Scripts\python.exe'
-$setup=Join-Path $cache 'ready-v1'
-if (!(Test-Path -LiteralPath $setup)) {
-    Write-Output 'Setup | Python, PyMatting and ONNX models (first run)'
-    [void](New-Item -Force -ItemType Directory $cache)
-    $uv=Join-Path $cache 'uv.exe'
-    if (!(Test-Path $uv)) {
-        $zip=Join-Path $cache 'uv.zip'
-        & curl.exe -fsSL --retry 2 https://github.com/astral-sh/uv/releases/latest/download/uv-x86_64-pc-windows-msvc.zip -o $zip
-        if ($LASTEXITCODE) {throw 'Cannot download uv'}
-        Expand-Archive -Force $zip $cache
-    }
-    if (!(Test-Path $python)) {
-        & $uv venv --python 3.11 (Join-Path $cache 'env')
-        if ($LASTEXITCODE) {throw 'Cannot initialize Python'}
-    }
-    & $uv pip install --python $python pillow==13.0.0 numpy==2.4.6 opencv-python-headless==5.1.0.95 pymatting==1.1.16 onnxruntime==1.32.0
-    if ($LASTEXITCODE) {throw 'Cannot install AI dependencies'}
-    foreach ($model in @(
-        @{file='isnet.onnx';url='https://huggingface.co/jellybox/isnet-anime/resolve/main/isnet-anime_1024.onnx';hash='f15622d853e8260172812b657053460e20806f04b9e05147d49af7bed31a6e99'},
-        @{file='sr.onnx';url='https://huggingface.co/Heliosoph/realesrgan-onnx/resolve/main/realesr-general-x4v3.onnx';hash='09b757accd747d7e423c1d352b3e8f23e77cc5742d04bae958d4eb8082b76fa4'}
-    )) {
-        $path=Join-Path $cache $model.file
-        if ((Test-Path $path) -and (Get-FileHash $path).Hash -eq $model.hash) {continue}
-        Write-Output ("Setup | "+$model.file)
-        & curl.exe -fsSL --retry 2 $model.url -o ($path+'.part')
-        if ($LASTEXITCODE -or (Get-FileHash ($path+'.part')).Hash -ne $model.hash) {throw "Model download failed: $path"}
-        Move-Item -Force -LiteralPath ($path+'.part') -Destination $path
-    }
-    [IO.File]::WriteAllText($setup,'ok')
+$ErrorActionPreference = 'Stop'
+
+if (!$CacheDir) {
+    $CacheDir = Join-Path $PSScriptRoot 'models'
 }
-$env:NUMBA_NUM_THREADS='4'
-Write-Output 'Loading PyMatting and ONNX CPU runtime...'
-$extra=@()
-if (!$AutoColor) {$extra+='--magenta'}
-& $python -u (Join-Path $PSScriptRoot 'ai_pipeline.py') $InputFile $OutputDir $cache --scale $Scale --tolerance $Tolerance --sharpen $Sharpen @extra
-if ($LASTEXITCODE) {
-    $errorLog=Join-Path $OutputDir 'error.log'
-    if (Test-Path -LiteralPath $errorLog) {
-        $reason=Get-Content -LiteralPath $errorLog -Encoding UTF8 -Tail 1
-        throw "$reason ($errorLog)"
+function Resolve-AiPython {
+    $candidates = @()
+    $localVenv = Join-Path $PSScriptRoot '.venv\Scripts\python.exe'
+    if (Test-Path -LiteralPath $localVenv) { $candidates += $localVenv }
+    $cmd = Get-Command python -ErrorAction SilentlyContinue
+    if ($cmd) { $candidates += $cmd.Source }
+    $appEnv = Join-Path $env:LOCALAPPDATA 'ZoomBurstAI\env\Scripts\python.exe'
+    if (Test-Path -LiteralPath $appEnv) { $candidates += $appEnv }
+
+    $fallback = $null
+    $ErrorActionPreference = 'Continue'
+    foreach ($py in ($candidates | Select-Object -Unique)) {
+        $probe = & $py -c "import sys, torch, onnxruntime as ort, cv2, PIL; print('gpu' if sys.argv[1] != 'CPU' and 'DmlExecutionProvider' in ort.get_available_providers() else 'cpu')" $Device 2>$null
+        if ($LASTEXITCODE -ne 0) { continue }
+        if ($Device -eq 'CPU' -or $probe -contains 'gpu') { return $py }
+        if (!$fallback) { $fallback = $py }
     }
-    throw "AI processing failed ($LASTEXITCODE). $OutputDir"
+    if ($fallback -and $Device -ne 'GPU') { return $fallback }
+    if ($fallback) { throw 'GPU mode requires ONNX Runtime DirectML (onnxruntime-directml). Choose CPU or Auto.' }
+    throw 'Python AI dependencies are missing. See README.md for installation.'
 }
 
+$python = Resolve-AiPython
+$pipeline = Join-Path $PSScriptRoot 'ai_pipeline.py'
+$extra = @('--device', $Device.ToLowerInvariant(), '--cache-dir', $CacheDir,
+    '--profile', $Profile.ToLowerInvariant(), '--model', $Model.ToLowerInvariant(), '--interpolation', $Interpolation,
+    '--tolerance', $Tolerance, '--despill', $Despill, '--padding', $Padding, '--atlas-size', $AtlasSize,
+    '--runtime-format', $RuntimeFormat.ToLowerInvariant())
+if ($Scale) { $extra += @('--scale', $Scale) }
+if ($Sharpen -ge 0) { $extra += @('--sharpen', $Sharpen) }
+if ($Denoise -ge 0) { $extra += @('--denoise', $Denoise) }
+if ($Antialias -ge 0) { $extra += @('--antialias', $Antialias) }
+if ($Target) { $extra += @('--target', $Target) }
+if ($Background) { $extra += @('--background', $Background) }
+if ($RifeExe) { $extra += @('--rife-exe', $RifeExe) }
+if ($RifeModel) { $extra += @('--rife-model', $RifeModel) }
+if ($RifeDevice -eq 'GPU') { $extra += @('--rife-device', 'gpu') }
+if ($Temporal -eq 'On') { $extra += '--temporal' }
+if ($Temporal -eq 'Off') { $extra += '--no-temporal' }
+if ($NoQA) { $extra += '--no-qa' }
+if ($PSBoundParameters.ContainsKey('MaxBackgroundLeak')) {
+    $extra += @('--max-background-leak', $MaxBackgroundLeak.ToString([Globalization.CultureInfo]::InvariantCulture))
+}
+if ($CancelFile) { $extra += @('--cancel-file', $CancelFile) }
+if ($PauseFile) { $extra += @('--pause-file', $PauseFile) }
+if (!$AutoColor -and !$Background) { $extra += '--magenta' }
+
+Write-Output "Setup | Loading AI models ($Device)..."
+if ($BatchManifest) {
+    $inputArgs = @('--batch', $BatchManifest)
+} else {
+    if (!$InputFile -or !$OutputDir) { throw 'Provide -InputFile and -OutputDir, or -BatchManifest.' }
+    $inputArgs = @($InputFile, $OutputDir)
+}
+$ErrorActionPreference = 'Continue'
+$lastError = $null
+& $python -u $pipeline @inputArgs @extra 2>&1 | ForEach-Object {
+    if ($_ -is [Management.Automation.ErrorRecord]) { $lastError = [string]$_ }
+    Write-Output ([string]$_)
+}
+$code = $LASTEXITCODE
+$ErrorActionPreference = 'Stop'
+if ($code -and !($code -eq 130 -and $CancelFile -and (Test-Path -LiteralPath $CancelFile))) {
+    if ($lastError) { throw $lastError }
+    throw "AI processing exited with code $code. See the processing log for details."
+}
