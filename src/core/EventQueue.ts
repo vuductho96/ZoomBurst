@@ -1,6 +1,7 @@
 export interface Explosion {
   sourceId: number; chainId: number; generation: number
   x: number; y: number; radius: number; damage: number; at: number
+  critical?: boolean
   secondary?: boolean
   noSecondary?: boolean
 }

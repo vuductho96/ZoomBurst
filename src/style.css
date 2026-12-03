@@ -18,4 +18,28 @@ h1,h2,p{margin:0}.mark{color:var(--lime);font-size:43px;line-height:1;margin-bot
 .debug{position:absolute;bottom:6px;left:7px;background:#111f;color:#eee;max-width:calc(100% - 14px);z-index:4;padding:5px;font:11px monospace}.debug div{display:flex;flex-wrap:wrap;gap:3px}.debug button{font-size:10px;padding:2px 5px}.debug pre{margin:0 0 3px;white-space:pre-wrap;pointer-events:none}
 @media(max-width:590px){.game{padding-inline:max(8px,env(safe-area-inset-left)) max(8px,env(safe-area-inset-right));gap:6px}.hud{grid-template-columns:repeat(4,minmax(0,1fr))}.hud .infection{grid-column:1/-1;display:grid;grid-template-columns:auto 1fr;align-items:center;gap:8px;border-top:1px solid var(--line);padding-block:3px}.hud>div{padding-inline:7px}.hud strong{font-size:16px}.cards{grid-template-columns:1fr;gap:6px}.card{grid-template-columns:25px 1fr;padding:8px}.card p,.card small{grid-column:2}.card .symbol{grid-row:1/4}}
 @media(max-height:480px) and (orientation:landscape){.game{gap:4px}.mast{min-height:26px}.quiet{min-height:27px;padding:3px 7px}.hud>div{padding-block:3px}.overlay{padding:5px}.panel{padding:10px}.mark{font-size:26px;margin-bottom:1px}.subtitle,.record{margin:7px auto}.summary{margin:6px 0}.cards{margin-top:8px}}
-@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.001s!important;transition-duration:.001s!important}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.001s!important;transition-duration:.001s!important}}@font-face{font-family:"Barlow Condensed";src:url("/art/barlow-bold.ttf") format("truetype");font-display:swap;font-weight:700}
+:root{--bg:#0b0c10;--panel:#151419;--line:#49423e;--muted:#bbb2a6;--orange:#ffd37c;--lime:#cfec8a}
+.wordmark,.hud strong,.skill-name,.combo,.panel h1,.panel h2{font-family:"Barlow Condensed","Arial Narrow",sans-serif}
+.wordmark{letter-spacing:.14em;color:#fff3dc}.wordmark span{color:#ffe885;text-shadow:0 0 10px #ff97196b}
+.hud{background:linear-gradient(180deg,#1c1a1d,#111215);border-top-color:#796a53}.hud strong{font-size:23px}.hud #gold::before{content:"◈ ";font-size:.7em}
+.game .skill-button,.game .voice-panel{background:linear-gradient(160deg,#242123,#121216 80%);border-color:#504a44}
+.game .skill-button{border-bottom-color:var(--skill)}.skill-icon{filter:drop-shadow(0 0 4px var(--skill))}.game .skill-name{font-size:16px;text-transform:uppercase;letter-spacing:.035em}
+.game .skill-button progress{box-shadow:0 0 5px var(--skill)}.overlay{background:radial-gradient(ellipse,#16121a66,#0b0910b5)}.panel{background:linear-gradient(145deg,#242028f5,#161419fa);border-color:#796a53}
+.combo{isolation:isolate;right:auto;left:50%;top:8px;transform:translateX(-50%) rotate(-6deg);text-align:center;padding:7px 25px 9px;min-width:105px;text-shadow:1px 2px 0 #5a130a}
+.combo:before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(155deg,#ff9742,#9e281a 32%,#4b1019 75%,#ff652c);clip-path:polygon(0 30%,15% 33%,9% 7%,27% 20%,35% 0,45% 14%,64% 2%,66% 16%,95% 0,86% 28%,100% 21%,90% 49%,99% 67%,84% 71%,91% 96%,68% 85%,57% 100%,48% 87%,19% 99%,23% 79%,2% 85%,11% 56%)}
+.combo strong{font-size:38px;font-style:italic;color:#ffe491}.combo small{color:#fff1cb}.combo progress{height:2px}
+/* Cathedral combat chrome */
+.hud{border-color:#69533f;background:linear-gradient(172deg,#272124,#151317 62%,#25171d);box-shadow:inset 0 1px #ac875c44}
+.hud strong{font-size:clamp(20px,2.3vw,28px);color:#fff0d4;line-height:1.05}
+.hud progress{height:7px;border:1px solid #746446;background:#121113}
+#xp{color:#bbdf84}#infection{color:#e0a75e}
+.game .skill-icon{font-size:0;width:26px;height:26px;border:1px solid #95785b;border-radius:50%;background:url('/art/divine-cards.webp') 0 0/300% 200%;filter:none}
+[data-skill=thunder] .skill-icon{background-position:50% 0}.game [data-skill=freeze] .skill-icon{background-position:100% 0}
+.skill-button[data-ready=false] .skill-icon{filter:saturate(.45)}.game .voice-panel{background:linear-gradient(130deg,#241d22,#151417);padding-block:3px}
+.combo{left:auto;right:12px;top:8px;min-width:80px;padding:3px 9px 5px;transform:none;text-align:center;color:#ffe7ab}
+.combo:before{clip-path:none;border-block:1px solid #ac8255;background:linear-gradient(90deg,transparent,#251219dc 20%,#251219dc 80%,transparent);box-shadow:none}
+.combo strong{display:inline-block;font:italic bold 28px/.98 Georgia,serif;text-shadow:0 1px #231019,0 0 7px #c87025}
+.combo small{font:700 10px Georgia,serif;letter-spacing:.11em;color:#ffdead}.combo[data-intensity="2"] strong,.combo[data-intensity="3"] strong,.combo[data-intensity="4"] strong{color:#fff1d0;text-shadow:0 0 11px #ff743c;font-size:34px}
+.combo[data-intensity="4"]:after,.combo[data-intensity="3"]:after{content:"✦";position:absolute;left:-5px;top:0;color:#ffcf77}
+@media(max-width:590px){.combo strong{font-size:21px}.combo{right:4px;min-width:62px}.game .skill-icon{width:19px;height:19px}}

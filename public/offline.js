@@ -12,6 +12,9 @@ self.addEventListener('install', event => {
       .map(match => new URL(match[1], root))
       .filter(url => url.origin === root.origin && url.pathname.startsWith(root.pathname))
     const cache = await caches.open(cacheName)
+    for (const file of ['spell-motes.webp','divine-cards.webp','cathedral.webp','normal.webp','imp.webp','runner.webp','tank.webp','exploder.webp','queen.webp','saint.webp','barlow-bold.ttf']) {
+      assets.push(new URL('art/' + file, root))
+    }
     await cache.addAll(assets)
     await cache.put(root, response)
     await self.skipWaiting()
@@ -35,3 +38,5 @@ self.addEventListener('fetch', event => {
     return (await cache.match(event.request, { ignoreVary: true })) || fetch(event.request)
   })())
 })
+
+

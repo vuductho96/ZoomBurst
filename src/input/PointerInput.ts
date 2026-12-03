@@ -9,13 +9,14 @@ export class PointerInput {
   private path: Point[] | null = null
 
   constructor(private readonly canvas: HTMLCanvasElement, private readonly map: (x: number, y: number) => Point,
-    private readonly canAttack: () => boolean, interrupt: () => void) {
+    private readonly canAttack: () => boolean, interrupt: () => void, private readonly sample?: (point: Point, time: number, start: boolean) => void) {
     canvas.addEventListener('pointerdown', event => {
       if (!canAttack() || this.id !== null || event.button !== 0) return
       event.preventDefault()
       this.id = event.pointerId
       canvas.setPointerCapture(event.pointerId)
       this.active = this.hover = this.lastAim = map(event.clientX, event.clientY)
+      this.sample?.(this.active, event.timeStamp, true)
       this.path = [this.active]
       this.paths.push(this.path)
     })
@@ -52,6 +53,7 @@ export class PointerInput {
         continue
       }
       this.active = this.hover = this.lastAim = this.map(point.clientX, point.clientY)
+      this.sample?.(this.active, point.timeStamp, !this.path)
       if (!this.path) this.paths.push(this.path = [])
       const last = this.path[this.path.length - 1]
       if (!last || last.x !== this.active.x || last.y !== this.active.y) this.path.push(this.active)

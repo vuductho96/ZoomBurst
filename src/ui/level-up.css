@@ -1,0 +1,25 @@
+.level-overlay{background:radial-gradient(ellipse at center,#1f0e2133,#08060bbd);backdrop-filter:blur(2px);place-items:safe center;overflow:auto}
+.level-overlay .panel{background:none;border:0;box-shadow:none;padding:4px 12px;width:min(760px,100%);color:#ffe1a4}
+.ascension{position:relative;width:fit-content;margin:0 auto 14px;padding:0 32px;text-shadow:0 2px 5px #270b05}
+.ascension:before,.ascension:after{content:"";position:absolute;top:48%;width:clamp(14px,6vw,80px);height:1px;background:linear-gradient(90deg,transparent,#f6c673);right:100%}
+.ascension:after{right:auto;left:100%;transform:rotate(180deg)}
+.ascension>span{display:block;color:#ffd281;line-height:.8}
+.ascension h2{font:700 clamp(24px,4.2vw,46px)/1 Georgia,serif;text-transform:uppercase;letter-spacing:.07em;background:linear-gradient(90deg,transparent,#45162a 20%,#45162a 80%,transparent);border-block:1px solid #b18a53;padding:2px 18px;text-shadow:0 0 14px #ff781f}
+.ascension p,.school,.rarity,.divine-actions button,.rank-line{font:700 12px/1.3 Georgia,serif;letter-spacing:.04em}
+.ascension p{text-transform:uppercase;margin-top:5px}
+.divine-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(6px,1.4vw,16px)}
+.divine.card{--gem:#685b50;--art:50% 100%;position:relative;display:flex;flex-direction:column;align-items:stretch;gap:0;text-align:center;padding:5px 5px 8px;border:3px double #dca762;border-radius:14px 3px;background:linear-gradient(155deg,#38232f,#18121d 65%,#35222c);box-shadow:inset 0 0 0 2px #45291e,0 4px 12px #050305b3;color:#ffe2a6;overflow:hidden}
+.divine[data-rarity=Epic]{--gem:#821f83}.divine[data-rarity=Rare]{--gem:#245991}
+.divine[data-theme=Fire]{--art:0% 0%}.divine[data-theme=Thunder]{--art:50% 0%}.divine[data-theme=Frost]{--art:100% 0%}.divine[data-theme=Gravity]{--art:0% 100%}.divine[data-theme=Venom]{--art:50% 100%}.divine[data-theme=Arcane]{--art:100% 100%}
+.divine:hover,.divine:focus-visible{border-color:#fff1a4;box-shadow:0 0 12px #ffad4db3,inset 0 0 18px #ff9c3938}
+.card-art{display:block;position:relative;height:clamp(76px,18vh,150px);background-image:url('/art/divine-cards.webp');background-size:300% 200%;background-position:var(--art);border-bottom:1px solid #d8a660;border-radius:7px 0 0 0}
+.rarity,.school{display:inline-block;background:linear-gradient(100deg,#211824,var(--gem),#211824);border:1px solid #cc985c;padding:2px 12px;border-radius:2px 8px;color:#fff2d3;text-transform:uppercase}
+.divine strong{font:700 clamp(13px,1.6vw,19px)/1.1 Georgia,serif;text-transform:uppercase;letter-spacing:.015em;margin:8px 2px 5px}
+.rank-line{color:#d2b890;font-size:11px}.card-effect{flex:1;color:#f4e9df;font:500 clamp(11px,1.2vw,14px)/1.3 system-ui;margin:7px 6px 10px;text-wrap:pretty}
+.school{align-self:center;font:700 11px 'Barlow Condensed',sans-serif;letter-spacing:.12em}.school i{font-style:normal}
+.divine-actions{display:flex;justify-content:center;gap:14px;margin-top:12px}.divine-actions button{background:linear-gradient(#3b2829,#1c141d);border:1px solid #ca9a5c;color:#ffe4ad;text-transform:uppercase;padding:7px 20px}.divine-actions button:disabled{opacity:.5}
+.build-list{list-style:none;padding:0;line-height:1.8}
+@media(max-width:540px){.level-overlay .panel{padding:0}.level-overlay{padding:7px}.ascension{padding:0}.ascension p{font-size:10px}.divine.card{padding:2px 2px 6px}.card-art{height:78px}.rarity,.school{font-size:9px;padding-inline:5px}.card-effect{margin-inline:2px}.divine-actions button{padding:8px 14px}}
+@media(max-height:540px){.level-overlay{align-items:safe center}.ascension{margin-bottom:5px}.ascension>span{display:none}.ascension h2{font-size:23px}.card-art{height:55px}.card-effect{margin-block:3px}.divine-actions{margin-top:5px}}
+.divine:active{background:#523429;outline:2px solid #fff1a4;outline-offset:1px}
+.divine:focus-visible{outline:2px solid ivory;outline-offset:3px}

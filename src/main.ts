@@ -1,6 +1,8 @@
 import './style.css'
 import './ui/skill-hud.css'
 import './ui/progression.css'
+import './ui/level-up.css'
+import { upgradeCards } from './ui/upgradeCards'
 import { balance as b, upgrades, type UpgradeId } from './config/balance'
 import { Game, type Feedback } from './core/Game'
 import { GameLoop } from './core/GameLoop'
@@ -38,7 +40,7 @@ let loaded = false
 const settings = { ...profileStore.profile.settings }
 const session = new RunSession(profileStore)
 
-type View = 'default' | 'settings' | 'difficulty' | 'lab' | 'records' | 'lab-stats' | 'run-stats' |
+type View = 'default' | 'build' | 'settings' | 'difficulty' | 'lab' | 'records' | 'lab-stats' | 'run-stats' |
   'abandon' | 'import' | 'reset' | 'leave-unpaid'
 let view: View = 'default'
 let startPending = false
@@ -71,7 +73,7 @@ const input = new PointerInput(canvas, (x, y) => renderer.screenToWorld(x, y), (
   input.clear()
   game.pause()
   sync()
-})
+}, (point, time, start) => renderer.ribbonSample(point, time, start))
 const skillHud = new SkillHud(get('#skill-controls'), game.skills, attemptSkill, () => voice.toggle())
 const router = new VoiceCommandRouter(id => attemptSkill(id, 'voice'))
 const voice = new VoiceManager(new WebSpeechProvider(), router, settings.language,
@@ -174,6 +176,7 @@ function sync(force = false) {
   panel.classList.toggle('wide', game.state === 'LEVEL_UP' || progressView)
   panel.classList.toggle('progress-panel', progressView)
   panel.classList.toggle('lab-panel', view === 'lab')
+  overlay.classList.toggle('level-overlay', game.state === 'LEVEL_UP' && view === 'default')
   overlay.classList.toggle('progress-overlay', progressView)
   const profile = profileStore.profile
   if (view === 'settings') {
@@ -209,10 +212,12 @@ function sync(force = false) {
     panel.innerHTML = heading('Paused') + '<p class="subtitle">The arena is frozen.</p>' +
       actions(button('Resume', 'resume', true), button('Inspect Stats', 'run-stats'), button('Settings', 'settings'), button('Main Menu', 'menu'))
   } else if (game.state === 'LEVEL_UP') {
-    panel.innerHTML = heading('Level ' + game.level) + '<p class="subtitle">Choose one upgrade for this run.</p><div class="cards">' +
-      game.offers.map(upgrade => '<button class="card" type="button" data-rarity="' + upgrade.rarity + '" data-upgrade="' + upgrade.id +
-        '"><span class="symbol" aria-hidden="true">' + upgrade.symbol + '</span><strong>' + upgrade.name + '</strong><small>' + upgrade.rarity +
-        ' · Rank ' + (game.rank(upgrade.id) + 1) + '/' + upgrade.max + '</small><p>' + upgrade.description + '</p></button>').join('') + '</div>'
+    if (view === 'build') {
+      const owned = upgrades.filter(u => game.rank(u.id))
+      panel.innerHTML = heading('Current build') + (owned.length ? '<ul class="build-list">' +
+        owned.map(u => '<li>' + u.name + ' · Rank ' + game.rank(u.id) + '/' + u.max + '</li>').join('') + '</ul>' :
+        '<p class="subtitle">Choose your first upgrade this level.</p>') + actions(button('Back to cards','back'))
+    } else panel.innerHTML = upgradeCards(game)
   } else if (game.state === 'RESULTS') {
     panel.innerHTML = resultsView()
   }
@@ -378,6 +383,8 @@ panel.addEventListener('click', event => {
     return
   }
   switch (action) {
+    case 'reroll': game.reroll(); sync(true); break
+    case 'build': show('build'); break
     case 'start': void start(); break
     case 'resume': game.resume(); sync(); canvas.focus({ preventScroll: true }); break
     case 'difficulty': case 'records': case 'settings': case 'lab-stats': case 'run-stats': show(action); break
@@ -478,7 +485,10 @@ function updateHud() {
   setText('#infection-label', 'Infection · ' + status)
   combo.hidden = game.combo.count === 0
   if (!combo.hidden) {
-    setText('#combo strong', String(game.combo.count))
+    setText('#combo strong', '×' + game.combo.count)
+    const tier = b.comboVisuals.findIndex(([threshold]) => game.combo.count >= threshold)
+    setText('#combo small', b.comboVisuals[tier][1])
+    combo.dataset.intensity = String(4-tier)
     const bar = get<HTMLProgressElement>('#combo progress')
     bar.value = Math.max(0, (game.combo.expires - game.time) / b.combo.timeout)
     if (lastCombo !== game.combo.count) {

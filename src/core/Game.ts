@@ -15,7 +15,7 @@ export interface Zombie extends Point {
 interface Zone extends Point { kind: 'toxic' | 'gravity' | 'fire'; radius: number; until: number; next: number; rank: number }
 export type Feedback =
   | SkillFeedback
-  | { kind: 'hit' | 'death' | 'blast' | 'lightning'; x: number; y: number; value: number; radius?: number; color?: string; end?: Point; frozen?: boolean }
+  | { kind: 'hit' | 'death' | 'blast' | 'lightning'; x: number; y: number; value: number; radius?: number; color?: string; end?: Point; frozen?: boolean; critical?: boolean; enemy?: ZombieType; chainSize?: number }
   | { kind: 'announce' | 'level' | 'upgrade' | 'victory' | 'defeat'; text?: string; value?: number }
 
 export class Game {
@@ -43,6 +43,19 @@ export class Game {
   readonly ranks: Partial<Record<UpgradeId, number>> = {}
   runStats = new RunStats({}, 'normal', id => this.rank(id))
   offers: typeof upgrades[number][] = []
+  rerollUsed = false
+  get canReroll() {
+    return this.state === 'LEVEL_UP' && !this.rerollUsed && upgrades.some(u =>
+      this.rank(u.id) < u.max && !this.offers.includes(u))
+  }
+  reroll() {
+    if (!this.canReroll) return
+    const fresh = upgrades.filter(u => this.rank(u.id) < u.max && !this.offers.includes(u))
+    const previous = this.offers
+    this.drawOffers(fresh)
+    this.offers.push(...previous.slice(0, 3 - this.offers.length))
+    this.rerollUsed = true
+  }
   stats = { blocked: 0, attempted: 0, spawnRate: 0, infectionRate: 0, generation: 0 }
   private serial = 0
   private chainSerial = 0
@@ -215,13 +228,13 @@ export class Game {
     }
   }
 
-  damage(z: Zombie, amount: number, source?: Pick<Explosion, 'chainId' | 'generation' | 'noSecondary' | 'secondary'>) {
+  damage(z: Zombie, amount: number, source?: Pick<Explosion, 'chainId' | 'generation' | 'noSecondary' | 'secondary'>, criticalHit = false) {
     if (!z.alive || !this.zombies.has(z.id) || !Number.isFinite(amount) || amount <= 0) return false
     const remaining = z.hp - amount
     z.hp = remaining > 1e-9 ? remaining : 0
     z.hit = this.time
     if (z.hp) {
-      this.feedback({ kind: 'hit', x: z.x, y: z.y, value: amount })
+      this.feedback({ kind: 'hit', x: z.x, y: z.y, value: amount, critical: criticalHit })
       return false
     }
     z.alive = false
@@ -241,11 +254,11 @@ export class Game {
     this.longestChain = Math.max(this.longestChain, chain.kills)
     if (label) this.feedback({ kind: 'announce', text: label, value: chain.kills })
     const radius = this.blastRadius * types[z.type].blast
-    this.feedback({ kind: 'death', x: z.x, y: z.y, value: z.gold, radius, color: types[z.type].color, frozen: this.skills.frozen })
+    this.feedback({ kind: 'death', x: z.x, y: z.y, value: z.gold, radius, color: types[z.type].color, frozen: this.skills.frozen, critical: criticalHit, enemy: z.type, chainSize: chain.kills })
     if (!propagated || this.random() < this.chainChance) {
       const critical = this.rank('critical') > 0 && this.random() < this.rank('critical') * b.special.critical
       const event = {
-        sourceId: z.id, chainId, generation, x: z.x, y: z.y, radius,
+        sourceId: z.id, chainId, generation, critical, x: z.x, y: z.y, radius,
         damage: this.blastDamage * (critical ? b.special.criticalMultiplier : 1),
         at: this.time + (propagated ? b.blast.delay : 0),
         noSecondary: Boolean(source?.secondary || source?.noSecondary),
@@ -287,11 +300,11 @@ export class Game {
       const event = this.queue.take(this.time)
       if (!event) break
       this.feedback({ kind: 'blast', x: event.x, y: event.y, value: event.generation,
-        radius: event.radius, color: event.secondary || event.generation > 0 ? '#ffe6a8' : undefined })
+        radius: event.radius, critical: event.critical, color: event.critical || event.secondary || event.generation > 0 ? '#ffe6a8' : undefined })
       const chain = this.chains.get(event.chainId)!
       this.stats.generation = Math.max(this.stats.generation, event.generation)
       for (const z of this.near(event, event.radius)) {
-        if ((z.x - event.x) ** 2 + (z.y - event.y) ** 2 <= (event.radius + z.radius) ** 2) this.damage(z, event.damage, event)
+        if ((z.x - event.x) ** 2 + (z.y - event.y) ** 2 <= (event.radius + z.radius) ** 2) this.damage(z, event.damage, event, event.critical)
       }
       if (!--chain.pending) this.chains.delete(event.chainId)
       if (this.xp + 1e-8 >= xpNeeded(this.level)) return budget - 1
@@ -315,7 +328,7 @@ export class Game {
         z.nextHit = this.time + this.pulseInterval
         const critical = this.runStats.criticalChance
         const multiplier = critical > 0 && this.random() < critical ? economy.criticalMultiplier : 1
-        this.damage(z, this.cursorDamage * multiplier)
+        this.damage(z, this.cursorDamage * multiplier, undefined, multiplier > 1)
       }
     }
   }
@@ -383,6 +396,13 @@ export class Game {
     const pool = upgrades.filter(upgrade => this.rank(upgrade.id) < upgrade.max)
     if (!pool.length) return
     this.xp = Math.max(0, this.xp - xpNeeded(this.level++))
+    this.rerollUsed = false
+    this.drawOffers(pool)
+    this.transition('LEVEL_UP')
+    this.feedback({ kind: 'level' })
+  }
+
+  private drawOffers(pool: typeof upgrades[number][]) {
     this.offers = []
     while (pool.length && this.offers.length < 3) {
       const weight = (rarity: string) => rarity === 'Common' ? 5 : (rarity === 'Rare' ? 3 : 2) * this.runStats.rareWeight
@@ -390,8 +410,6 @@ export class Game {
       const index = pool.findIndex(upgrade => (roll -= weight(upgrade.rarity)) < 0)
       this.offers.push(pool.splice(index, 1)[0])
     }
-    this.transition('LEVEL_UP')
-    this.feedback({ kind: 'level' })
   }
 
   choose(id: UpgradeId) {

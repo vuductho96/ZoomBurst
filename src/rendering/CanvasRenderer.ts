@@ -1,22 +1,33 @@
 import { skills, type SkillId } from '../config/skills'
 import { balance, types } from '../config/balance'
 import type { Feedback, Game, Zombie } from '../core/Game'
-import { segmentDistanceSquared, type Point } from '../core/geometry'
+import { type Point } from '../core/geometry'
 
-interface Particle extends Point { vx: number; vy: number; life: number; max: number; color: string; size: number; smoke: boolean }
+interface Particle extends Point { vx: number; vy: number; life: number; max: number; color: string; size: number; smoke: boolean; shard: boolean; soul: boolean }
 interface Ring extends Point { time: number; duration: number; radius: number; tier: number; color: string; ice: boolean; crater: boolean }
 interface Label extends Point { time: number; text: string; color: string }
 const TAU = Math.PI * 2
+function artwork(name: string) {
+  const image = new Image()
+  image.src = import.meta.env.BASE_URL + 'art/' + name + '.webp'
+  return image
+}
+const motes = artwork('spell-motes')
+const monsters = {
+  normal: artwork('normal'), imp: artwork('imp'), runner: artwork('runner'),
+  tank: artwork('tank'), exploder: artwork('exploder'), queen: artwork('queen'), saint: artwork('saint'),
+}
 
 export class CanvasRenderer {
   private readonly ctx: CanvasRenderingContext2D
   private readonly backdrop = document.createElement('canvas')
+  private readonly cathedral = artwork('cathedral')
   private readonly particles: Particle[] = []
   private readonly pool: Particle[] = []
   private readonly rings: Ring[] = []
   private readonly labels: Label[] = []
   private readonly arcs: { start: Point; end: Point; time: number; duration: number; branching: boolean }[] = []
-  private readonly trail: { p: Point; age: number }[] = []
+  private readonly trail: { p: Point; time: number; speed: number }[] = []
   private age = 0
   private shake = 0
   private announce = ''
@@ -32,6 +43,7 @@ export class CanvasRenderer {
 
   constructor(readonly canvas: HTMLCanvasElement, private readonly game: Game) {
     this.ctx = canvas.getContext('2d', { alpha: false })!
+    this.cathedral.onload = () => this.paintBackdrop()
   }
   resize() {
     const box = this.canvas.getBoundingClientRect()
@@ -75,38 +87,38 @@ export class CanvasRenderer {
       if (this.arcs.length < (this.reduced ? 14 : 32)) {
         this.arcs.push({ start: event.from, end: event.to, time: visual.arcDuration, duration: visual.arcDuration, branching: true })
       }
+      this.addRing(event.to, 18, .19, '#7cdcff', 0, true)
       this.sparks(event.to, visual.color, 0, true)
       return
     }
     if (event.kind === 'announce') {
       this.announce = event.text ?? ''
-      this.announceTime = 1.05
+      this.announceTime = [...balance.chainLabels.values()].includes(event.text ?? '') ? .72 : 0
       const count = event.value ?? 0
       const fx = balance.destructionFx
       const tier = count >= fx.massiveCount ? 3 : count >= fx.largeCount ? 2 : count >= fx.mediumCount ? 1 : 0
       this.shake = Math.max(this.shake, fx.shake[tier])
-      if (tier > 0) {
-        this.addRing({ x: this.game.width / 2, y: 80 }, 36 + tier * 13, 0.42, '#ffc46f', tier)
-      }
+      
     }
     if (event.kind === 'lightning' && event.end && this.arcs.length < 30) {
       this.arcs.push({ start: { x: event.x, y: event.y }, end: { x: event.end.x, y: event.end.y }, time: 0.2, duration: 0.2, branching: false })
     }
+    if (event.kind === 'hit') this.addRing(event, event.critical ? 23 : 11, .13, event.critical ? '#ffee72' : '#fff3df', 0)
     if (event.kind === 'hit' && this.labels.length < 24) {
-      this.labels.push({ x: event.x, y: event.y, time: 0.5, text: '−' + Number(event.value.toFixed(2)), color: '#dbe6d3' })
+      this.labels.push({ x: event.x, y: event.y, time: 0.5, text: (event.critical ? 'CRIT −' : '−') + Number(event.value.toFixed(2)), color: '#dbe6d3' })
     }
     if (event.kind !== 'death' && event.kind !== 'blast') return
     if (event.kind === 'blast' && !event.color) return
     const radius = event.radius ?? balance.blast.radius
     const fx = balance.destructionFx
-    const tier = radius >= fx.largeRadius ? 2 : radius >= fx.mediumRadius ? 1 : 0
+    const tier = event.critical || (event.chainSize ?? 0) >= 20 ? 3 : (event.chainSize ?? 0) >= 8 ? 2 : radius >= fx.largeRadius ? 2 : radius >= fx.mediumRadius ? 1 : 0
     const ice = Boolean(event.frozen)
-    const color = ice ? skills.freeze.visual.color : '#ffad54'
+    const color = ice ? skills.freeze.visual.color : event.critical ? '#fff192' : '#ffad54'
     this.addRing(event, radius, balance.blast.duration * (1 + tier * 0.12), color, tier, ice)
     if (event.kind === 'death' && this.labels.length < (this.reduced ? 8 : 28)) {
-      this.labels.push({ x: event.x, y: event.y, time: 0.65, text: '+' + Number(event.value.toFixed(2)), color: '#f7cd76' })
+      this.labels.push({ x: event.x, y: event.y, time: 0.65, text: (event.critical ? 'CRIT ' : '') + '◆ +' + Number(event.value.toFixed(2)), color: '#f7cd76' })
     }
-    if (event.kind === 'death' || tier > 0) this.sparks(event, ice ? color : event.color ?? '#ffe6a8', tier, ice)
+    if (event.kind === 'death' || tier > 0) this.sparks(event, ice ? color : event.color ?? '#ffe6a8', tier, ice, event.kind === 'death' ? event.enemy : undefined)
   }
 
   private addRing(point: Point, radius: number, duration: number, color: string, tier: number, ice = false, crater = false) {
@@ -118,8 +130,8 @@ export class CanvasRenderer {
     }
   }
 
-  private sparks(point: Point, tint: string, tier: number, ice: boolean) {
-    const light = this.reduced || this.frameTime > 24
+  private sparks(point: Point, tint: string, tier: number, ice: boolean, enemy?: Zombie['type']) {
+    const light = this.reduced || this.frameTime > 24 || this.game.zombies.size > 300
     const limit = light ? 260 : 1200
     for (let i = 0; i < (light ? 4 + tier * 2 : balance.destructionFx.particleCount[tier]) && this.particles.length < limit; i++) {
       const angle = Math.random() * TAU
@@ -129,6 +141,10 @@ export class CanvasRenderer {
       p.life = p.max = 0.2 + Math.random() * (0.34 + tier * 0.07)
       p.smoke = !ice && i > 9 && i % 4 === 0
       p.color = ice ? (i % 3 ? tint : '#ecffff') : p.smoke ? '#62615a' : i % 4 === 0 ? tint : i % 3 === 0 ? '#fff1b5' : '#ff883c'
+      p.soul = !!enemy && i === 0
+      p.shard = ice || (!!enemy && i % 3 === 1)
+      if (p.soul) { p.color = '#c1f6f3'; p.vx *= .1; p.vy = -60; p.life = p.max = .55 }
+      if (enemy && p.shard && !ice) p.color = { tank: '#ccac80', runner: '#9064a4', normal: '#abad96', exploder: '#ffb94b' }[enemy]
       p.size = p.smoke ? 6 + tier : 1 + Math.random() * (3 + tier)
       this.particles.push(p)
     }
@@ -140,6 +156,11 @@ export class CanvasRenderer {
     const c = layer.getContext('2d')!
     const w = this.game.width, h = this.game.height
     c.scale(this.scale, this.scale)
+    if (this.cathedral.complete && this.cathedral.naturalWidth) {
+      const width = Math.max(w, h * 1.45), height = h
+      c.drawImage(this.cathedral, (w-width)/2, (h-height)/2, width, height)
+      return
+    }
     const floor = c.createRadialGradient(w * 0.5, h * 0.45, 8, w * 0.5, h * 0.45, Math.hypot(w, h) * 0.57)
     floor.addColorStop(0, '#1d271f'); floor.addColorStop(1, '#101411')
     c.fillStyle = floor; c.fillRect(0, 0, w, h)
@@ -201,7 +222,10 @@ export class CanvasRenderer {
       c.globalAlpha = (p.life / p.max) * (p.smoke ? 0.28 : 0.95)
       c.fillStyle = p.color
       const size = p.smoke ? p.size * (1.65 - p.life / p.max) : p.size
-      c.fillRect(p.x, p.y, size, size)
+      if (p.shard || p.soul) {
+        c.beginPath(); c.moveTo(p.x,p.y-size*1.8); c.lineTo(p.x+size,p.y+size)
+        c.lineTo(p.x-size*.6,p.y+size*.8); c.closePath(); c.fill()
+      } else c.fillRect(p.x, p.y, size, size)
     }
     for (let i = this.rings.length - 1; i >= 0; i--) {
       const r = this.rings[i]
@@ -209,9 +233,22 @@ export class CanvasRenderer {
       if (r.time <= 0) { this.rings.splice(i, 1); continue }
       const t = 1 - Math.max(0, r.time) / r.duration
       const spread = r.radius * (0.12 + 0.88 * Math.sqrt(t))
+      if (!this.reduced && !r.ice && t < .72) {
+        c.save(); c.translate(r.x,r.y); c.rotate(r.x % 6)
+        c.globalCompositeOperation = 'lighter'; c.globalAlpha = .8 * (1-t)
+        const glow = c.createRadialGradient(0,0,0,0,0,spread)
+        glow.addColorStop(0,'#fffbd1'); glow.addColorStop(.36,'#ffb325'); glow.addColorStop(1,'#f0380900')
+        c.fillStyle = glow; c.beginPath()
+        for (let j=0;j<24;j++) {
+          const angle = TAU*j/24, length = spread*(j%2 ? .28 : 1)
+          c.lineTo(Math.cos(angle)*length,Math.sin(angle)*length)
+        }
+        c.closePath(); c.fill(); c.restore()
+      }
       c.globalAlpha = (1 - t) * (this.reduced ? 0.48 : 0.83)
       c.strokeStyle = r.color; c.lineWidth = (2.3 + r.tier) * (1 - t) + 0.65
       c.beginPath(); c.arc(r.x, r.y, spread, 0, TAU); c.stroke()
+      if (r.crater && t < .75) this.mote(0,r.x,r.y,spread*1.5)
       if (r.tier > 0 && !this.reduced) {
         c.globalAlpha *= 0.45
         c.lineWidth = 1.4; c.beginPath(); c.arc(r.x, r.y, spread * 0.78, 0, TAU); c.stroke()
@@ -231,12 +268,15 @@ export class CanvasRenderer {
       c.lineWidth = arc.branching ? 4.5 : 3
       c.beginPath(); c.moveTo(arc.start.x, arc.start.y)
       for (let j = 1; j < 5; j++) {
-        const k = j / 5, offset = (j % 2 ? 1 : -1) * 5
+        const k = j / 5, offset = Math.sin(arc.end.x * .31 + arc.start.y + j * 19.3) * 13
         c.lineTo(arc.start.x + (arc.end.x - arc.start.x) * k + offset, arc.start.y + (arc.end.y - arc.start.y) * k - offset)
       }
-      c.lineTo(arc.end.x, arc.end.y); c.stroke()
+      c.lineTo(arc.end.x, arc.end.y)
+      if (arc.branching && !this.reduced) { c.strokeStyle = '#446ded70'; c.lineWidth = 9; c.stroke() }
+      c.strokeStyle = '#8fefff'; c.lineWidth = 3; c.stroke()
       if (arc.branching && !this.reduced) {
         c.strokeStyle = '#e2faff'; c.lineWidth = 1.2; c.stroke()
+        this.mote(1,arc.end.x,arc.end.y,35)
         c.strokeStyle = '#73c9ff'; c.beginPath()
         for (const side of [-1, 1]) {
           const x = (arc.start.x + arc.end.x) / 2, y = (arc.start.y + arc.end.y) / 2
@@ -254,14 +294,14 @@ export class CanvasRenderer {
       c.fillText(label.text, label.x, label.y - 6)
     }
     c.globalAlpha = 1
-    this.cursor(hover, active, dt)
+    this.cursor(hover, active)
     this.drawCastLabel(dt)
     this.announceTime = Math.max(0, this.announceTime - dt)
     if (this.announceTime > 0) {
       c.globalAlpha = Math.min(1, this.announceTime * 4)
       c.font = '900 ' + Math.min(34, this.game.width / 19) + 'px system-ui'
       c.textAlign = 'center'; c.strokeStyle = '#141811'; c.lineWidth = 5; c.fillStyle = '#ffc86c'
-      c.strokeText(this.announce, this.game.width / 2, 70); c.fillText(this.announce, this.game.width / 2, 70)
+      c.strokeText(this.announce, this.game.width / 2, 57); c.fillText(this.announce, this.game.width / 2, 57)
       c.globalAlpha = 1
     }
   }
@@ -303,12 +343,17 @@ export class CanvasRenderer {
     }
   }
 
+  private mote(index: number, x: number, y: number, size: number) {
+    if (!motes.complete || !motes.naturalWidth || this.reduced || this.frameTime > 28) return
+    this.ctx.drawImage(motes, index*64,0,64,64,x-size/2,y-size/2,size,size)
+  }
   private meteorProjectile() {
     const meteor = this.game.skills.meteor
     if (!meteor || this.reduced) return
     const c = this.ctx
     const remaining = Math.max(0, (meteor.at - this.game.time) / (meteor.at - meteor.started))
     const x = meteor.x - 70 * remaining, y = meteor.y - skills.meteor.visual.fallDistance * remaining
+    this.mote(0,x-8,y-18,70)
     for (let i = 7; i >= 1; i--) {
       c.fillStyle = 'rgba(255,' + (95 + i * 9) + ',53,' + ((8 - i) * 0.073) + ')'
       c.beginPath(); c.arc(x - i * 5, y - i * 12, 9 + i * 2, 0, TAU); c.fill()
@@ -336,8 +381,21 @@ export class CanvasRenderer {
   private zombie(z: Zombie, frozen: boolean) {
     const c = this.ctx, s = types[z.type].size
     const t = (frozen ? this.game.skills.freezeStarted : this.game.time) * (z.type === 'runner' ? 19 : 11) + z.phase
-    c.fillStyle = '#0006'; c.beginPath(); c.ellipse(z.x, z.y + 7 * s, 10 * s, 4 * s, 0, 0, TAU); c.fill()
-    c.save(); c.translate(z.x, z.y + Math.sin(t) * s); c.rotate(z.vx * 0.0025 + Math.sin(t) * 0.055); c.scale(s, s)
+    const variants = z.type === 'normal' ? ['normal','imp','normal','saint','queen'] as const : null
+    const sprite = monsters[variants ? variants[z.id % variants.length] : z.type]
+    const clock = this.reduced ? z.phase : (frozen ? this.game.skills.freezeStarted : this.game.time) + z.phase
+    const frame = Math.floor(clock * 10) % 30
+    // At stress-test densities, batch plain atlas blits for healthy, unaffected mobs.
+    if (this.game.zombies.size > 500 && !frozen && z.hp === z.maxHp && z.type !== 'tank' && sprite.naturalWidth) {
+      c.drawImage(sprite,frame%10*128,Math.floor(frame/10)*128,128,128,z.x-25.2*s,z.y-27.6*s,50.4*s,50.4*s)
+      return
+    }
+    c.fillStyle = '#09050b88'; c.beginPath(); c.ellipse(z.x, z.y + 17 * s, 13 * s, 4 * s, 0, 0, TAU); c.fill()
+    const recoil = this.reduced ? 0 : Math.max(0, 1 - (this.game.time-z.hit)/.13)
+    c.save(); c.translate(z.x + 2*s*recoil*Math.cos(z.phase), z.y + (Math.sin(t)-3*recoil) * s); c.rotate(z.vx * 0.0025 + Math.sin(t) * 0.055); c.scale(s, s)
+    if (sprite.complete && sprite.naturalWidth) {
+      c.drawImage(sprite, frame % 10 * 128, Math.floor(frame / 10) * 128, 128, 128, -25.2,-27.6,50.4,50.4)
+    } else {
     c.fillStyle = '#202d23'; c.fillRect(-6, 4, 4, 7 + Math.sin(t) * 2); c.fillRect(2, 4, 4, 7 - Math.sin(t) * 2)
     c.fillStyle = z.type === 'tank' ? '#314d4b' : z.type === 'exploder' ? '#784027' : '#45533b'
     c.fillRect(-7, -3, 14, 10)
@@ -348,33 +406,52 @@ export class CanvasRenderer {
     c.fillStyle = z.type === 'exploder' ? '#fff1a0' : '#26382a'
     c.fillRect(-5, -9, 3, 3); c.fillRect(2, -9, 3, 3)
     c.fillStyle = '#43553b'; c.fillRect(-2, -4, 4, 2)
+    }
     if (frozen) {
       c.fillStyle = '#adfff12a'; c.strokeStyle = '#acfff2'; c.lineWidth = 1
       c.beginPath(); c.moveTo(-11, 6); c.lineTo(-10, -10); c.lineTo(-4, -15)
       c.lineTo(6, -15); c.lineTo(10, -8); c.lineTo(11, 6); c.lineTo(5, 10); c.lineTo(-5, 10)
       c.closePath(); c.fill(); c.stroke()
+      if (!this.reduced && this.game.zombies.size < 250) {
+        c.strokeStyle='#e2fffb'; c.beginPath(); c.moveTo(-9,6); c.lineTo(-3,-18)
+        c.lineTo(1,8); c.lineTo(8,-12); c.stroke()
+        this.mote(2,0,8,24)
+      }
     }
-    if (z.type === 'tank') {
-      c.fillStyle = '#1b211e'; c.fillRect(-9, -18, 18, 3)
-      c.fillStyle = '#91e2c2'; c.fillRect(-9, -18, 18 * z.hp / z.maxHp, 3)
+    if (z.type === 'tank' || z.hp < z.maxHp) {
+      c.translate(0,-11); c.fillStyle = '#1b211e'; c.fillRect(-9, -18, 18, 3)
+      c.fillStyle = z.type === 'tank' ? '#eac079' : '#d89799'; c.fillRect(-9, -18, 18 * z.hp / z.maxHp, 3)
     }
     c.restore()
   }
-  private cursor(hover: Point | null, active: Point | null, dt: number) {
+  ribbonSample(p: Point, time: number, start: boolean) {
+    if (start) this.trail.length = 0
+    if (this.reduced) return
+    const prev=this.trail.at(-1)
+    const dist=prev ? Math.hypot(prev.p.x-p.x,prev.p.y-p.y) : 0
+    if (prev && dist<1) return
+    this.trail.push({p,time,speed:prev ? dist/Math.max(1,time-prev.time) : 0})
+    if (this.trail.length>52) this.trail.shift()
+  }
+  private cursor(hover: Point | null, active: Point | null) {
     const c = this.ctx
-    if (active && !this.reduced) {
-      const last = this.trail.at(-1)?.p
-      if (!last || segmentDistanceSquared(active, last, last) > 4) this.trail.push({ p: active, age: 0 })
+    const now = performance.now()
+    while (this.trail.length && now-this.trail[0].time > 195) this.trail.shift()
+    c.save(); c.lineCap = 'round'; c.globalCompositeOperation = 'lighter'
+    for (let i=1; i<this.trail.length; i++) {
+      const a=this.trail[i-1], b=this.trail[i], next=this.trail[i+1]
+      const fade=Math.max(0,1-(now-b.time)/195)
+      const width=(4+Math.min(12,b.speed*5))*fade*Math.min(1,i/3)
+      const prev=this.trail[Math.max(0,i-2)].p
+      c.beginPath()
+      c.moveTo(i===1?a.p.x:(prev.x+a.p.x)/2, i===1?a.p.y:(prev.y+a.p.y)/2)
+      c.quadraticCurveTo(a.p.x,a.p.y,next?(a.p.x+b.p.x)/2:b.p.x,next?(a.p.y+b.p.y)/2:b.p.y)
+      c.globalAlpha=fade*.23; c.lineWidth=width*1.7; c.strokeStyle='#d88999'; c.stroke()
+      c.globalAlpha=fade*.76; c.lineWidth=width*.63; c.strokeStyle='#efaaa9'; c.stroke()
+      c.lineWidth=Math.max(.4,width*.21); c.strokeStyle='#fff0cb'; c.stroke()
+      if (i%4===0) { this.mote(3,a.p.x,a.p.y,width*1.25); c.fillStyle='#efc581'; c.fillRect(a.p.x+3,a.p.y-width*.55,2,1) }
     }
-    for (let i = this.trail.length - 1; i >= 0; i--) {
-      const item = this.trail[i]
-      item.age += dt
-      if (item.age > 0.14 || this.trail.length > 24) { this.trail.splice(i, 1); continue }
-      if (i === 0) continue
-      c.strokeStyle = 'rgba(255,174,77,' + (0.32 * (1 - item.age / 0.14)) + ')'
-      c.lineWidth = 5; c.lineCap = 'round'; c.beginPath()
-      c.moveTo(this.trail[i - 1].p.x, this.trail[i - 1].p.y); c.lineTo(item.p.x, item.p.y); c.stroke()
-    }
+    c.restore()
     const p = active ?? hover
     if (!p) return
     const r = this.game.cursorRadius

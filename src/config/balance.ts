@@ -12,6 +12,7 @@ export const balance = {
   transition: 4, formationSize: [1, 3, 6, 10], formationSpacing: 15, wander: [0.7, 2.7],
   glide: 5, clusterChance: 0.72, baseRadius: 10,
   infection: { safe: 0.25, growth: 7.5, decay: 2.3, blocked: 0.16, warning: 30, danger: 65 },
+  comboVisuals: [[250, 'APOCALYPSE'], [100, 'DIVINE WRATH'], [50, 'MASS PURIFICATION'], [20, 'JUDGMENT'], [0, 'COMBO']] as const,
   combo: { timeout: 1.5, maxGoldPerRun: 4500, tiers: [
     [10, 'MULTI KILL', 1.1], [25, 'MASSACRE', 1.25], [50, 'MEGA BURST', 1.5],
     [100, 'ANNIHILATION', 2], [250, 'APOCALYPSE', 3], [500, 'EXTINCTION', 5],

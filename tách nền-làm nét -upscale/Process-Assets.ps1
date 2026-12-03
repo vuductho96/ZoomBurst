@@ -5,7 +5,7 @@ param(
     [ValidateRange(1,4)][int]$Scale = 2,
     [ValidateRange(5,150)][int]$Tolerance = 48,
     [ValidateRange(0,200)][int]$Sharpen = 85,
-    [switch]$Magenta,
+    [switch]$Magenta, [switch]$AI,
     [switch]$NoOpen
 )
 $ErrorActionPreference = 'Stop'
@@ -19,7 +19,7 @@ if ($outputRoot.StartsWith($inputRoot, [StringComparison]::OrdinalIgnoreCase)) {
 $files = @(Get-ChildItem -LiteralPath $inputRoot -Filter '*.gif' -File -Recurse | Sort-Object FullName)
 if (!$files.Count) { throw 'No GIF files found.' }
 $run = Join-Path $outputRoot ((Get-Date -Format 'yyyyMMdd_HHmmss') + '_' + [guid]::NewGuid().ToString('N').Substring(0,6))
-$processor = Join-Path $PSScriptRoot 'Untitled1.ps1'
+$processor = Join-Path $PSScriptRoot $(if ($AI) {'Process-AI.ps1'} else {'Untitled1.ps1'})
 $failed = 0
 for ($i = 0; $i -lt $files.Count; $i++) {
     $file = $files[$i]
