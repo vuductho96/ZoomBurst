@@ -1,0 +1,351 @@
+{
+  "frameCount": 30,
+  "width": 1204,
+  "height": 1316,
+  "sourceSize": {
+    "width": 640,
+    "height": 360
+  },
+  "sourceCrop": {
+    "x": 139,
+    "y": 11,
+    "width": 301,
+    "height": 329
+  },
+  "pivot": {
+    "x": 602.0,
+    "y": 1308
+  },
+  "frames": [
+    {
+      "file": "frames/frame_0001.png",
+      "durationMs": 100,
+      "atlas": "atlas_001.png",
+      "rect": [
+        0,
+        0,
+        1204,
+        1316
+      ]
+    },
+    {
+      "file": "frames/frame_0002.png",
+      "durationMs": 100,
+      "atlas": "atlas_001.png",
+      "rect": [
+        1204,
+        0,
+        1204,
+        1316
+      ]
+    },
+    {
+      "file": "frames/frame_0003.png",
+      "durationMs": 100,
+      "atlas": "atlas_001.png",
+      "rect": [
+        2408,
+        0,
+        1204,
+        1316
+      ]
+    },
+    {
+      "file": "frames/frame_0004.png",
+      "durationMs": 100,
+      "atlas": "atlas_001.png",
+      "rect": [
+        0,
+        1316,
+        1204,
+        1316
+      ]
+    },
+    {
+      "file": "frames/frame_0005.png",
+      "durationMs": 100,
+      "atlas": "atlas_001.png",
+      "rect": [
+        1204,
+        1316,
+        1204,
+        1316
+      ]
+    },
+    {
+      "file": "frames/frame_0006.png",
+      "durationMs": 100,
+      "atlas": "atlas_001.png",
+      "rect": [
+        2408,
+        1316,
+        1204,
+        1316
+      ]
+    },
+    {
+      "file": "frames/frame_0007.png",
+      "durationMs": 100,
+      "atlas": "atlas_001.png",
+      "rect": [
+        0,
+        2632,
+        1204,
+        1316
+      ]
+    },
+    {
+      "file": "frames/frame_0008.png",
+      "durationMs": 100,
+      "atlas": "atlas_001.png",
+      "rect": [
+        1204,
+        2632,
+        1204,
+        1316
+      ]
+    },
+    {
+      "file": "frames/frame_0009.png",
+      "durationMs": 100,
+      "atlas": "atlas_001.png",
+      "rect": [
+        2408,
+        2632,
+        1204,
+        1316
+      ]
+    },
+    {
+      "file": "frames/frame_0010.png",
+      "durationMs": 100,
+      "atlas": "atlas_002.png",
+      "rect": [
+        0,
+        0,
+        1204,
+        1316
+      ]
+    },
+    {
+      "file": "frames/frame_0011.png",
+      "durationMs": 100,
+      "atlas": "atlas_002.png",
+      "rect": [
+        1204,
+        0,
+        1204,
+        1316
+      ]
+    },
+    {
+      "file": "frames/frame_0012.png",
+      "durationMs": 100,
+      "atlas": "atlas_002.png",
+      "rect": [
+        2408,
+        0,
+        1204,
+        1316
+      ]
+    },
+    {
+      "file": "frames/frame_0013.png",
+      "durationMs": 100,
+      "atlas": "atlas_002.png",
+      "rect": [
+        0,
+        1316,
+        1204,
+        1316
+      ]
+    },
+    {
+      "file": "frames/frame_0014.png",
+      "durationMs": 100,
+      "atlas": "atlas_002.png",
+      "rect": [
+        1204,
+        1316,
+        1204,
+        1316
+      ]
+    },
+    {
+      "file": "frames/frame_0015.png",
+      "durationMs": 100,
+      "atlas": "atlas_002.png",
+      "rect": [
+        2408,
+        1316,
+        1204,
+        1316
+      ]
+    },
+    {
+      "file": "frames/frame_0016.png",
+      "durationMs": 100,
+      "atlas": "atlas_002.png",
+      "rect": [
+        0,
+        2632,
+        1204,
+        1316
+      ]
+    },
+    {
+      "file": "frames/frame_0017.png",
+      "durationMs": 100,
+      "atlas": "atlas_002.png",
+      "rect": [
+        1204,
+        2632,
+        1204,
+        1316
+      ]
+    },
+    {
+      "file": "frames/frame_0018.png",
+      "durationMs": 100,
+      "atlas": "atlas_002.png",
+      "rect": [
+        2408,
+        2632,
+        1204,
+        1316
+      ]
+    },
+    {
+      "file": "frames/frame_0019.png",
+      "durationMs": 100,
+      "atlas": "atlas_003.png",
+      "rect": [
+        0,
+        0,
+        1204,
+        1316
+      ]
+    },
+    {
+      "file": "frames/frame_0020.png",
+      "durationMs": 100,
+      "atlas": "atlas_003.png",
+      "rect": [
+        1204,
+        0,
+        1204,
+        1316
+      ]
+    },
+    {
+      "file": "frames/frame_0021.png",
+      "durationMs": 100,
+      "atlas": "atlas_003.png",
+      "rect": [
+        2408,
+        0,
+        1204,
+        1316
+      ]
+    },
+    {
+      "file": "frames/frame_0022.png",
+      "durationMs": 100,
+      "atlas": "atlas_003.png",
+      "rect": [
+        0,
+        1316,
+        1204,
+        1316
+      ]
+    },
+    {
+      "file": "frames/frame_0023.png",
+      "durationMs": 100,
+      "atlas": "atlas_003.png",
+      "rect": [
+        1204,
+        1316,
+        1204,
+        1316
+      ]
+    },
+    {
+      "file": "frames/frame_0024.png",
+      "durationMs": 100,
+      "atlas": "atlas_003.png",
+      "rect": [
+        2408,
+        1316,
+        1204,
+        1316
+      ]
+    },
+    {
+      "file": "frames/frame_0025.png",
+      "durationMs": 100,
+      "atlas": "atlas_003.png",
+      "rect": [
+        0,
+        2632,
+        1204,
+        1316
+      ]
+    },
+    {
+      "file": "frames/frame_0026.png",
+      "durationMs": 100,
+      "atlas": "atlas_003.png",
+      "rect": [
+        1204,
+        2632,
+        1204,
+        1316
+      ]
+    },
+    {
+      "file": "frames/frame_0027.png",
+      "durationMs": 100,
+      "atlas": "atlas_003.png",
+      "rect": [
+        2408,
+        2632,
+        1204,
+        1316
+      ]
+    },
+    {
+      "file": "frames/frame_0028.png",
+      "durationMs": 100,
+      "atlas": "atlas_004.png",
+      "rect": [
+        0,
+        0,
+        1204,
+        1316
+      ]
+    },
+    {
+      "file": "frames/frame_0029.png",
+      "durationMs": 100,
+      "atlas": "atlas_004.png",
+      "rect": [
+        1204,
+        0,
+        1204,
+        1316
+      ]
+    },
+    {
+      "file": "frames/frame_0030.png",
+      "durationMs": 100,
+      "atlas": "atlas_004.png",
+      "rect": [
+        2408,
+        0,
+        1204,
+        1316
+      ]
+    }
+  ]
+}
