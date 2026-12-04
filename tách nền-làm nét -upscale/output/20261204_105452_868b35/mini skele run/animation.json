@@ -1,0 +1,351 @@
+{
+  "frameCount": 30,
+  "width": 460,
+  "height": 470,
+  "sourceSize": {
+    "width": 640,
+    "height": 360
+  },
+  "sourceCrop": {
+    "x": 196,
+    "y": 74,
+    "width": 230,
+    "height": 235
+  },
+  "pivot": {
+    "x": 230.0,
+    "y": 466
+  },
+  "frames": [
+    {
+      "file": "frames/frame_0001.png",
+      "durationMs": 100,
+      "atlas": "atlas_001.png",
+      "rect": [
+        0,
+        0,
+        460,
+        470
+      ]
+    },
+    {
+      "file": "frames/frame_0002.png",
+      "durationMs": 100,
+      "atlas": "atlas_001.png",
+      "rect": [
+        460,
+        0,
+        460,
+        470
+      ]
+    },
+    {
+      "file": "frames/frame_0003.png",
+      "durationMs": 100,
+      "atlas": "atlas_001.png",
+      "rect": [
+        920,
+        0,
+        460,
+        470
+      ]
+    },
+    {
+      "file": "frames/frame_0004.png",
+      "durationMs": 100,
+      "atlas": "atlas_001.png",
+      "rect": [
+        1380,
+        0,
+        460,
+        470
+      ]
+    },
+    {
+      "file": "frames/frame_0005.png",
+      "durationMs": 100,
+      "atlas": "atlas_001.png",
+      "rect": [
+        1840,
+        0,
+        460,
+        470
+      ]
+    },
+    {
+      "file": "frames/frame_0006.png",
+      "durationMs": 100,
+      "atlas": "atlas_001.png",
+      "rect": [
+        2300,
+        0,
+        460,
+        470
+      ]
+    },
+    {
+      "file": "frames/frame_0007.png",
+      "durationMs": 100,
+      "atlas": "atlas_001.png",
+      "rect": [
+        0,
+        470,
+        460,
+        470
+      ]
+    },
+    {
+      "file": "frames/frame_0008.png",
+      "durationMs": 100,
+      "atlas": "atlas_001.png",
+      "rect": [
+        460,
+        470,
+        460,
+        470
+      ]
+    },
+    {
+      "file": "frames/frame_0009.png",
+      "durationMs": 100,
+      "atlas": "atlas_001.png",
+      "rect": [
+        920,
+        470,
+        460,
+        470
+      ]
+    },
+    {
+      "file": "frames/frame_0010.png",
+      "durationMs": 100,
+      "atlas": "atlas_001.png",
+      "rect": [
+        1380,
+        470,
+        460,
+        470
+      ]
+    },
+    {
+      "file": "frames/frame_0011.png",
+      "durationMs": 100,
+      "atlas": "atlas_001.png",
+      "rect": [
+        1840,
+        470,
+        460,
+        470
+      ]
+    },
+    {
+      "file": "frames/frame_0012.png",
+      "durationMs": 100,
+      "atlas": "atlas_001.png",
+      "rect": [
+        2300,
+        470,
+        460,
+        470
+      ]
+    },
+    {
+      "file": "frames/frame_0013.png",
+      "durationMs": 100,
+      "atlas": "atlas_001.png",
+      "rect": [
+        0,
+        940,
+        460,
+        470
+      ]
+    },
+    {
+      "file": "frames/frame_0014.png",
+      "durationMs": 100,
+      "atlas": "atlas_001.png",
+      "rect": [
+        460,
+        940,
+        460,
+        470
+      ]
+    },
+    {
+      "file": "frames/frame_0015.png",
+      "durationMs": 100,
+      "atlas": "atlas_001.png",
+      "rect": [
+        920,
+        940,
+        460,
+        470
+      ]
+    },
+    {
+      "file": "frames/frame_0016.png",
+      "durationMs": 100,
+      "atlas": "atlas_001.png",
+      "rect": [
+        1380,
+        940,
+        460,
+        470
+      ]
+    },
+    {
+      "file": "frames/frame_0017.png",
+      "durationMs": 100,
+      "atlas": "atlas_001.png",
+      "rect": [
+        1840,
+        940,
+        460,
+        470
+      ]
+    },
+    {
+      "file": "frames/frame_0018.png",
+      "durationMs": 100,
+      "atlas": "atlas_001.png",
+      "rect": [
+        2300,
+        940,
+        460,
+        470
+      ]
+    },
+    {
+      "file": "frames/frame_0019.png",
+      "durationMs": 100,
+      "atlas": "atlas_001.png",
+      "rect": [
+        0,
+        1410,
+        460,
+        470
+      ]
+    },
+    {
+      "file": "frames/frame_0020.png",
+      "durationMs": 100,
+      "atlas": "atlas_001.png",
+      "rect": [
+        460,
+        1410,
+        460,
+        470
+      ]
+    },
+    {
+      "file": "frames/frame_0021.png",
+      "durationMs": 100,
+      "atlas": "atlas_001.png",
+      "rect": [
+        920,
+        1410,
+        460,
+        470
+      ]
+    },
+    {
+      "file": "frames/frame_0022.png",
+      "durationMs": 100,
+      "atlas": "atlas_001.png",
+      "rect": [
+        1380,
+        1410,
+        460,
+        470
+      ]
+    },
+    {
+      "file": "frames/frame_0023.png",
+      "durationMs": 100,
+      "atlas": "atlas_001.png",
+      "rect": [
+        1840,
+        1410,
+        460,
+        470
+      ]
+    },
+    {
+      "file": "frames/frame_0024.png",
+      "durationMs": 100,
+      "atlas": "atlas_001.png",
+      "rect": [
+        2300,
+        1410,
+        460,
+        470
+      ]
+    },
+    {
+      "file": "frames/frame_0025.png",
+      "durationMs": 100,
+      "atlas": "atlas_001.png",
+      "rect": [
+        0,
+        1880,
+        460,
+        470
+      ]
+    },
+    {
+      "file": "frames/frame_0026.png",
+      "durationMs": 100,
+      "atlas": "atlas_001.png",
+      "rect": [
+        460,
+        1880,
+        460,
+        470
+      ]
+    },
+    {
+      "file": "frames/frame_0027.png",
+      "durationMs": 100,
+      "atlas": "atlas_001.png",
+      "rect": [
+        920,
+        1880,
+        460,
+        470
+      ]
+    },
+    {
+      "file": "frames/frame_0028.png",
+      "durationMs": 100,
+      "atlas": "atlas_001.png",
+      "rect": [
+        1380,
+        1880,
+        460,
+        470
+      ]
+    },
+    {
+      "file": "frames/frame_0029.png",
+      "durationMs": 100,
+      "atlas": "atlas_001.png",
+      "rect": [
+        1840,
+        1880,
+        460,
+        470
+      ]
+    },
+    {
+      "file": "frames/frame_0030.png",
+      "durationMs": 100,
+      "atlas": "atlas_001.png",
+      "rect": [
+        2300,
+        1880,
+        460,
+        470
+      ]
+    }
+  ]
+}

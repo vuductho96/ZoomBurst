@@ -1,0 +1,245 @@
+{
+  "passed": true,
+  "frames": [
+    {
+      "frame": 1,
+      "coverage": 0.23968315972222223,
+      "backgroundLeak": 0.0,
+      "foregroundRetention": 1.0,
+      "maskMode": "hybrid",
+      "passed": true
+    },
+    {
+      "frame": 2,
+      "coverage": 0.24044270833333334,
+      "backgroundLeak": 3.63854676442229e-05,
+      "foregroundRetention": 1.0,
+      "maskMode": "hybrid",
+      "passed": true
+    },
+    {
+      "frame": 3,
+      "coverage": 0.2411328125,
+      "backgroundLeak": 5.4490963581872674e-05,
+      "foregroundRetention": 1.0,
+      "maskMode": "hybrid",
+      "passed": true
+    },
+    {
+      "frame": 4,
+      "coverage": 0.24152777777777779,
+      "backgroundLeak": 0.0,
+      "foregroundRetention": 1.0,
+      "maskMode": "hybrid",
+      "passed": true
+    },
+    {
+      "frame": 5,
+      "coverage": 0.24162326388888888,
+      "backgroundLeak": 0.0,
+      "foregroundRetention": 0.9999752044677734,
+      "maskMode": "hybrid",
+      "passed": true
+    },
+    {
+      "frame": 6,
+      "coverage": 0.24256944444444445,
+      "backgroundLeak": 0.0,
+      "foregroundRetention": 1.0,
+      "maskMode": "hybrid",
+      "passed": true
+    },
+    {
+      "frame": 7,
+      "coverage": 0.24291232638888888,
+      "backgroundLeak": 1.801704412374106e-05,
+      "foregroundRetention": 1.0,
+      "maskMode": "hybrid",
+      "passed": true
+    },
+    {
+      "frame": 8,
+      "coverage": 0.2428342013888889,
+      "backgroundLeak": 0.0,
+      "foregroundRetention": 1.0,
+      "maskMode": "hybrid",
+      "passed": true
+    },
+    {
+      "frame": 9,
+      "coverage": 0.2432769097222222,
+      "backgroundLeak": 3.5896975679798974e-05,
+      "foregroundRetention": 0.9999960064888,
+      "maskMode": "hybrid",
+      "passed": true
+    },
+    {
+      "frame": 10,
+      "coverage": 0.24356770833333333,
+      "backgroundLeak": 0.0,
+      "foregroundRetention": 1.0,
+      "maskMode": "hybrid",
+      "passed": true
+    },
+    {
+      "frame": 11,
+      "coverage": 0.24416666666666667,
+      "backgroundLeak": 0.0,
+      "foregroundRetention": 1.0,
+      "maskMode": "hybrid",
+      "passed": true
+    },
+    {
+      "frame": 12,
+      "coverage": 0.244921875,
+      "backgroundLeak": 7.161143634638452e-05,
+      "foregroundRetention": 0.9999929070472717,
+      "maskMode": "hybrid",
+      "passed": true
+    },
+    {
+      "frame": 13,
+      "coverage": 0.24400607638888888,
+      "backgroundLeak": 3.585385966799326e-05,
+      "foregroundRetention": 1.0,
+      "maskMode": "hybrid",
+      "passed": true
+    },
+    {
+      "frame": 14,
+      "coverage": 0.243828125,
+      "backgroundLeak": 1.7927894010290612e-05,
+      "foregroundRetention": 1.0,
+      "maskMode": "hybrid",
+      "passed": true
+    },
+    {
+      "frame": 15,
+      "coverage": 0.24447916666666666,
+      "backgroundLeak": 3.582367586738075e-05,
+      "foregroundRetention": 1.0,
+      "maskMode": "hybrid",
+      "passed": true
+    },
+    {
+      "frame": 16,
+      "coverage": 0.24475694444444446,
+      "backgroundLeak": 7.162297665090961e-05,
+      "foregroundRetention": 1.0,
+      "maskMode": "hybrid",
+      "passed": true
+    },
+    {
+      "frame": 17,
+      "coverage": 0.244140625,
+      "backgroundLeak": 8.951750067138126e-05,
+      "foregroundRetention": 1.0,
+      "maskMode": "hybrid",
+      "passed": true
+    },
+    {
+      "frame": 18,
+      "coverage": 0.24518229166666666,
+      "backgroundLeak": 5.368070715384891e-05,
+      "foregroundRetention": 1.0,
+      "maskMode": "hybrid",
+      "passed": true
+    },
+    {
+      "frame": 19,
+      "coverage": 0.24406684027777778,
+      "backgroundLeak": 3.5840367005358134e-05,
+      "foregroundRetention": 1.0,
+      "maskMode": "hybrid",
+      "passed": true
+    },
+    {
+      "frame": 20,
+      "coverage": 0.24427517361111112,
+      "backgroundLeak": 5.374032674118659e-05,
+      "foregroundRetention": 1.0,
+      "maskMode": "hybrid",
+      "passed": true
+    },
+    {
+      "frame": 21,
+      "coverage": 0.2440625,
+      "backgroundLeak": 1.7941403376572114e-05,
+      "foregroundRetention": 1.0,
+      "maskMode": "hybrid",
+      "passed": true
+    },
+    {
+      "frame": 22,
+      "coverage": 0.2433376736111111,
+      "backgroundLeak": 3.594536304816679e-05,
+      "foregroundRetention": 1.0,
+      "maskMode": "hybrid",
+      "passed": true
+    },
+    {
+      "frame": 23,
+      "coverage": 0.24272569444444445,
+      "backgroundLeak": 0.0,
+      "foregroundRetention": 0.9999936819076538,
+      "maskMode": "hybrid",
+      "passed": true
+    },
+    {
+      "frame": 24,
+      "coverage": 0.24329861111111112,
+      "backgroundLeak": 1.8004393071909547e-05,
+      "foregroundRetention": 1.0,
+      "maskMode": "hybrid",
+      "passed": true
+    },
+    {
+      "frame": 25,
+      "coverage": 0.24227864583333333,
+      "backgroundLeak": 0.0,
+      "foregroundRetention": 1.0,
+      "maskMode": "hybrid",
+      "passed": true
+    },
+    {
+      "frame": 26,
+      "coverage": 0.24319010416666667,
+      "backgroundLeak": 7.205519427881758e-05,
+      "foregroundRetention": 1.0,
+      "maskMode": "hybrid",
+      "passed": true
+    },
+    {
+      "frame": 27,
+      "coverage": 0.242109375,
+      "backgroundLeak": 5.417020277712573e-05,
+      "foregroundRetention": 1.0,
+      "maskMode": "hybrid",
+      "passed": true
+    },
+    {
+      "frame": 28,
+      "coverage": 0.24211805555555554,
+      "backgroundLeak": 5.41858574911948e-05,
+      "foregroundRetention": 1.0,
+      "maskMode": "hybrid",
+      "passed": true
+    },
+    {
+      "frame": 29,
+      "coverage": 0.24250868055555555,
+      "backgroundLeak": 0.00014455306000758902,
+      "foregroundRetention": 1.0,
+      "maskMode": "hybrid",
+      "passed": true
+    },
+    {
+      "frame": 30,
+      "coverage": 0.24172743055555557,
+      "backgroundLeak": 5.43773790103317e-05,
+      "foregroundRetention": 1.0,
+      "maskMode": "hybrid",
+      "passed": true
+    }
+  ]
+}
