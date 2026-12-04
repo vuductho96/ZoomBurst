@@ -73,6 +73,7 @@ describe('active skills', () => {
   it('freezes existing and newly spawned zombies while time, spawning and attacks continue', () => {
     const { game, events, ticks } = setup()
     const runner = game.spawn('runner', 125, 110, { x: 650, y: 110 })
+    expect(game.director.request('normal',4)).toBe(true)
     ticks(5)
     const x = runner.x
     game.skills.cast('freeze', 'voice')

@@ -3,6 +3,7 @@ import { startFromMenu } from './start-run';
 
 type Zombie = { x: number; y: number; speed: number; hp: number; alive: boolean };
 type Game = {
+  bossDefeated: boolean;
   state: string;
   zombies: Map<number, Zombie>;
   time: number;
@@ -215,7 +216,7 @@ test('level-up preserves overflow and freezes the run until one choice is made',
 
 test('victory and defeat both reach results and restart with clean run data', async ({ page }) => {
   await play(page);
-  await page.evaluate(() => { window.zomburst.game.time = 299.95; });
+  await page.evaluate(() => { window.zomburst.game.bossDefeated = true; window.zomburst.game.time = 299.95; });
   await expect(page.getByRole('heading', { name: /victory/i })).toBeVisible();
   await page.getByRole('button', { name: 'Play Again', exact: true }).click();
   await expect.poll(async () => (await read(page)).state).toBe('PLAYING');
@@ -395,8 +396,8 @@ test('developer controls taint the score and do not overwrite the personal best'
   await startFromMenu(page);
   await page.getByRole('button', { name: 'Spawn 100', exact: true }).click();
   expect(await page.evaluate(() => window.zomburst.game.tainted)).toBe(true);
-  expect((await read(page)).population).toBeGreaterThanOrEqual(130);
-  await page.evaluate(() => { window.zomburst.game.kills = 999; });
+  await expect.poll(async () => (await read(page)).population).toBeGreaterThanOrEqual(130);
+  await page.evaluate(() => { window.zomburst.game.kills = 999; window.zomburst.game.bossDefeated = true; });
   await page.getByRole('spinbutton', { name: 'Run time in seconds' }).fill('300');
   await page.getByRole('button', { name: 'Set run time' }).click();
   await expect(page.getByRole('heading', { name: /victory/i })).toBeVisible();

@@ -30,13 +30,17 @@ export function totalLevels(profile: PlayerProfile) {
 }
 
 export function mainMenu(profile: PlayerProfile) {
-  return '<div class="mark" aria-hidden="true">✷</div><h1 id="panel-title">ZOMBURST</h1>' +
-    '<p class="subtitle">Hold and drag to detonate zombies. Cast with 1–3 or the skill buttons.</p>' +
-    '<div class="menu-actions">' + button('Play', 'difficulty', true) + button('Mutation Lab', 'lab') + button('Records', 'records') + button('Settings', 'settings') +
-    '</div><div class="menu-status">' + wallet(profile.wallet.gold) + '<dl>' +
-    [['Lifetime kills', whole(profile.statistics.lifetimeKills)], ['Best combo', whole(profile.statistics.highestCombo)],
-      ['Difficulty', difficultyName(profile.progression.selectedDifficultyId)], ['Mutation levels', whole(totalLevels(profile))]]
-      .map(([label, value]) => '<div><dt>' + label + '</dt><dd>' + value + '</dd></div>').join('') + '</dl></div>'
+  const menuButton = (label: string, icon: string, action: string, primary = false) =>
+    button('<span aria-hidden="true" class="menu-glyph">' + icon + '</span>' + label, action, primary)
+  return '<div class="menu-wallet">' + wallet(profile.wallet.gold) + '</div><div class="menu-intro">' +
+    '<h1 id="panel-title">ZOMBURST</h1><p class="subtitle">Swipe · Cast · Mutate · Destroy</p>' +
+    '<nav class="menu-actions" aria-label="Main menu">' + menuButton('Play', '▶', 'difficulty', true) +
+    menuButton('Mutation Lab', '✧', 'lab') + menuButton('Records', '♜', 'records') + menuButton('Settings', '⚙', 'settings') +
+    '</nav></div><div class="menu-status"><dl>' +
+    [['Lifetime kills', whole(profile.statistics.lifetimeKills), '☠'], ['Best combo', whole(profile.statistics.highestCombo), '⚔'],
+      ['Difficulty', difficultyName(profile.progression.selectedDifficultyId), '✧'], ['Mutation levels', whole(totalLevels(profile)), '✦']]
+      .map(([label, value, icon]) => '<div><span aria-hidden="true" class="menu-stat-icon">' + icon +
+        '</span><dt>' + label + '</dt><dd>' + value + '</dd></div>').join('') + '</dl></div>'
 }
 
 export function difficultyView(profile: PlayerProfile, canSave: boolean) {
@@ -45,19 +49,21 @@ export function difficultyView(profile: PlayerProfile, canSave: boolean) {
   const eliteWeight = types.runner.weight + types.tank.weight + types.exploder.weight
   const eliteBase = eliteWeight / (types.normal.weight + eliteWeight)
   const selected = profile.progression.selectedDifficultyId
-  const tiles = difficultyPresets.map(item => {
+  const tiles = difficultyPresets.map((item, index) => {
     const preset = difficultyFor(item.id, levels)
     const selected = profile.progression.selectedDifficultyId === preset.id
-    return '<article class="horde-card" data-selected="' + selected + '" data-locked="' + !preset.unlocked + '">' +
+    return '<article class="horde-card" data-tile="' + index + '" data-selected="' + selected + '" data-locked="' + !preset.unlocked + '">' +
       '<button type="button" data-difficulty="' + preset.id + '" aria-pressed="' + selected + '"' +
       (preset.unlocked && canSave ? '' : ' disabled') + '><strong>' + preset.name + '</strong><span>' +
-      (selected ? 'Selected' : preset.unlocked ? 'Available' : 'Locked') + '</span></button>' +
-      '<dl><div><dt>Spawns / second</dt><dd>' + numeric(balance.spawn[0][1] * preset.spawnMultiplier) + '–' + numeric(latestSpawn * preset.spawnMultiplier) +
-      '</dd></div><div><dt>Late-wave elites</dt><dd>' + numeric((eliteBase + preset.elite) * 100) + '%</dd></div><div><dt>Cluster density</dt><dd>+' +
+      (selected ? 'Selected' : preset.unlocked ? 'Available' : 'Locked') + '</span><small>' +
+      numeric(balance.spawn[0][1] * preset.spawnMultiplier) + '–' + numeric(latestSpawn * preset.spawnMultiplier) + '/s · ×' +
+      numeric(preset.rewardMultiplier) + ' gold</small></button>' +
+      '<details class="horde-details"><summary>' + (preset.unlocked ? 'Modifiers' : 'Unlock & modifiers') + '</summary>' +
+      '<dl><div><dt>Late-wave elites</dt><dd>' + numeric((eliteBase + preset.elite) * 100) + '%</dd></div><div><dt>Cluster density</dt><dd>+' +
       numeric(preset.density * 100) + '%</dd></div><div><dt>Horde gold</dt><dd>×' + numeric(preset.rewardMultiplier) +
       '</dd></div><div><dt>Infection pressure</dt><dd>×' + numeric(preset.risk) +
       '</dd></div><div><dt>Suggested mutation ranks</dt><dd>' + whole(preset.recommended) + '</dd></div></dl>' +
-      (preset.missing.length ? '<div class="horde-require"><small>Unlock requirements</small>' + requirements(preset.missing, levels) + '</div>' : '') + '</article>'
+      (preset.missing.length ? '<div class="horde-require"><small>Unlock requirements</small>' + requirements(preset.missing, levels) + '</div>' : '') + '</details></article>'
   }).join('')
   return '<div class="progress-header"><div>' + heading('Horde Difficulty') + '<p>Choose the spawn pressure for your next run.</p></div>' +
     wallet(profile.wallet.gold) + '</div><div class="horde-grid">' + tiles +
@@ -88,6 +94,12 @@ function nodeEffects(node: PermanentNode, level: number) {
     '</tbody></table>'
 }
 
+function talentIcon(node: PermanentNode) {
+  const column = branches.findIndex(branch => branch.id === node.branch)
+  const row = permanentNodes.filter(member => member.branch === node.branch).indexOf(node)
+  return '<span class="talent-icon" aria-hidden="true" style="--icon-x:' + column * 25 + '%;--icon-y:' + row * 25 + '%"></span>'
+}
+
 export function labView(profile: PlayerProfile, selection: LabSelection, canSave: boolean) {
   const levels = profile.permanentUpgrades
   const gold = profile.wallet.gold
@@ -105,9 +117,11 @@ export function labView(profile: PlayerProfile, selection: LabSelection, canSave
         const edge = peers.length === 1 ? '1 / -1' : String(peers.indexOf(member) + 1)
         const rank = state.maxed ? 'MAX' : state.level + '/' + member.max
         const stateLabel = state.maxed ? 'max level' : state.locked ? 'locked' : state.count ? 'affordable' : 'available'
-        return '<button type="button" data-node="' + member.id + '" data-node-state="' + stateLabel + '" aria-pressed="' + (node.id === member.id) +
-          '" aria-label="' + member.name + ', ' + stateLabel + '" style="grid-row:' + member.tier + ';grid-column:' + edge + '"><span class="node-glyph" aria-hidden="true">' +
-          (state.locked ? '⊘' : member.tier === 4 ? '✷' : group.icon) + '</span><span class="node-name">' + member.name +
+        const lane = peers.length === 1 ? 'full' : peers.indexOf(member) === 0 ? 'left' : 'right'
+        return '<button type="button" data-node="' + member.id + '" data-tier="' + member.tier + '" data-lane="' + lane +
+          '" data-node-state="' + stateLabel + '" aria-pressed="' + (node.id === member.id) +
+          '" title="' + member.name + '" aria-label="' + member.name + ', ' + stateLabel + '" style="grid-row:' + member.tier + ';grid-column:' + edge + '">' +
+          talentIcon(member) + '<span class="node-name">' + member.name +
           '</span><span class="node-level">' + rank + '</span></button>'
       }).join('') + '</div></section>'
   }).join('')
@@ -123,8 +137,9 @@ export function labView(profile: PlayerProfile, selection: LabSelection, canSave
   return '<div class="progress-header"><div>' + heading('Mutation Lab') + '<p>Invest gold to strengthen future runs.</p></div>' + wallet(gold) + '</div>' +
     tabs + '<div class="lab-layout"><div class="tree-columns">' + columns +
     '</div><aside class="node-detail" aria-label="Upgrade details" style="--branch:' + branch.color + '">' +
-    '<div class="node-meta"><span>' + branch.name + '</span><span>' + node.id + '</span></div><h3>' + node.name + '</h3>' +
-    '<p class="grade">Level <strong>' + status.level + '</strong> / ' + node.max + '</p>' + nodeEffects(node, status.level) +
+    '<div class="node-meta"><span>' + branch.name + '</span><span>Tier ' + node.tier + '</span></div><div class="talent-heading">' +
+    talentIcon(node) + '<div><h3>' + node.name + '</h3>' +
+    '<p class="grade">Level <strong>' + status.level + '</strong> / ' + node.max + '</p></div></div>' + nodeEffects(node, status.level) +
     '<h4>Prerequisites</h4>' + requirements(node.requires, levels) + '<div class="quantities" role="group" aria-label="Purchase quantity">' +
     choices.map(choice => '<button type="button" data-quantity="' + choice + '" aria-pressed="' + (selection.quantity === choice) +
       '">Buy ' + (choice === 'max' ? 'Max' : choice) + '</button>').join('') + '</div><p id="purchase-quote" class="purchase-quote">' + purchaseText + '</p>' + maxText +

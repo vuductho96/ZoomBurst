@@ -2,6 +2,9 @@ import { skills, type SkillId } from '../config/skills'
 import { balance, types } from '../config/balance'
 import type { Feedback, Game, Zombie } from '../core/Game'
 import { type Point } from '../core/geometry'
+import { emergenceTime, summons, timing } from '../spawn/SpawnDirector'
+import durations from '../spawn/portalTiming.json'
+import encounterTiming from './encounterTiming.json'
 
 interface Particle extends Point { vx: number; vy: number; life: number; max: number; color: string; size: number; smoke: boolean; shard: boolean; soul: boolean }
 interface Ring extends Point { time: number; duration: number; radius: number; tier: number; color: string; ice: boolean; crater: boolean }
@@ -13,15 +16,31 @@ function artwork(name: string) {
   return image
 }
 const motes = artwork('spell-motes')
+const portalSheets={opening:artwork('portal-opening'),close:artwork('portal-close')}
+type EncounterClip = keyof typeof encounterTiming
+const encounterSheets = Object.fromEntries((Object.keys(encounterTiming) as EncounterClip[]).map(name => {
+  let total = 0
+  return [name, { image: artwork(name), ends: encounterTiming[name].map(ms => total += ms / 1000), duration: total }]
+})) as Record<EncounterClip, { image: HTMLImageElement; ends: number[]; duration: number }>
+const soulLifetime = .85
+function portalFrame(sequence:keyof typeof durations,progress:number){
+  const ms=durations[sequence]
+  let remaining=progress*ms.reduce((sum,v)=>sum+v,0)
+  for(let i=0;i<ms.length;i++)if((remaining-=ms[i])<0)return i
+  return ms.length-1
+}
+const normalSkins = ['normal','imp','normal','saint','queen'] as const
 const monsters = {
   normal: artwork('normal'), imp: artwork('imp'), runner: artwork('runner'),
   tank: artwork('tank'), exploder: artwork('exploder'), queen: artwork('queen'), saint: artwork('saint'),
+  boss: encounterSheets['boss-idle'].image,
 }
 
 export class CanvasRenderer {
   private readonly ctx: CanvasRenderingContext2D
   private readonly backdrop = document.createElement('canvas')
-  private readonly cathedral = artwork('cathedral')
+  private backdropName = ''
+  private stageArt:HTMLImageElement | null = null
   private readonly particles: Particle[] = []
   private readonly pool: Particle[] = []
   private readonly rings: Ring[] = []
@@ -30,9 +49,8 @@ export class CanvasRenderer {
   private readonly trail: { p: Point; time: number; speed: number }[] = []
   private age = 0
   private shake = 0
-  private announce = ''
-  private announceTime = 0
   private castLabel: { skill: SkillId; time: number } | null = null
+  private readonly departures: (Point & { clip: 'soul-death' | 'boss-death'; elapsed: number })[] = []
   private cssWidth = 640
   private cssHeight = 480
   scale = 1
@@ -43,7 +61,7 @@ export class CanvasRenderer {
 
   constructor(readonly canvas: HTMLCanvasElement, private readonly game: Game) {
     this.ctx = canvas.getContext('2d', { alpha: false })!
-    this.cathedral.onload = () => this.paintBackdrop()
+    this.refreshBackdrop()
   }
   resize() {
     const box = this.canvas.getBoundingClientRect()
@@ -67,10 +85,25 @@ export class CanvasRenderer {
   clear() {
     this.pool.push(...this.particles)
     this.particles.length = this.rings.length = this.labels.length = this.arcs.length = this.trail.length = 0
-    this.shake = this.announceTime = 0
+    this.departures.length = 0
+    this.shake = 0
     this.castLabel = null
   }
   feedback(event: Feedback) {
+    if (event.kind === 'bossEntrance') { this.clear(); return }
+    if (event.kind === 'runnerDash') {
+      this.sparks(event.from, '#b8a3eb', 0, false)
+      this.addRing(event.to, 15, .17, '#b8a3eb', 0, true)
+      return
+    }
+    if (event.kind === 'bossArrival') {
+      this.addRing(event, 135, .6, '#e49bef', 3)
+      this.addRing(event, 93, .42, '#ffda9a', 2)
+      this.sparks(event, '#f4b8ff', 3, false)
+      this.shake = Math.max(this.shake, 3)
+      return
+    }
+
     if (event.kind === 'skillCast') {
       this.castLabel = { skill: event.skill, time: 0.85 }
       return
@@ -92,8 +125,6 @@ export class CanvasRenderer {
       return
     }
     if (event.kind === 'announce') {
-      this.announce = event.text ?? ''
-      this.announceTime = [...balance.chainLabels.values()].includes(event.text ?? '') ? .72 : 0
       const count = event.value ?? 0
       const fx = balance.destructionFx
       const tier = count >= fx.massiveCount ? 3 : count >= fx.largeCount ? 2 : count >= fx.mediumCount ? 1 : 0
@@ -108,6 +139,13 @@ export class CanvasRenderer {
       this.labels.push({ x: event.x, y: event.y, time: 0.5, text: (event.critical ? 'CRIT −' : '−') + Number(event.value.toFixed(2)), color: '#dbe6d3' })
     }
     if (event.kind !== 'death' && event.kind !== 'blast') return
+    if (event.kind === 'death' && (event.skin === 'boss' || event.enemy === 'normal')) {
+      if (this.departures.length >= (this.reduced ? 10 : 36)) {
+        const oldestSoul = this.departures.findIndex(effect => effect.clip === 'soul-death')
+        if (oldestSoul >= 0) this.departures.splice(oldestSoul, 1)
+      }
+      this.departures.push({ x: event.x, y: event.y, clip: event.skin === 'boss' ? 'boss-death' : 'soul-death', elapsed: 0 })
+    }
     if (event.kind === 'blast' && !event.color) return
     const radius = event.radius ?? balance.blast.radius
     const fx = balance.destructionFx
@@ -141,7 +179,7 @@ export class CanvasRenderer {
       p.life = p.max = 0.2 + Math.random() * (0.34 + tier * 0.07)
       p.smoke = !ice && i > 9 && i % 4 === 0
       p.color = ice ? (i % 3 ? tint : '#ecffff') : p.smoke ? '#62615a' : i % 4 === 0 ? tint : i % 3 === 0 ? '#fff1b5' : '#ff883c'
-      p.soul = !!enemy && i === 0
+      p.soul = !!enemy && enemy !== 'normal' && i === 0
       p.shard = ice || (!!enemy && i % 3 === 1)
       if (p.soul) { p.color = '#c1f6f3'; p.vx *= .1; p.vy = -60; p.life = p.max = .55 }
       if (enemy && p.shard && !ice) p.color = { tank: '#ccac80', runner: '#9064a4', normal: '#abad96', exploder: '#ffb94b' }[enemy]
@@ -156,9 +194,9 @@ export class CanvasRenderer {
     const c = layer.getContext('2d')!
     const w = this.game.width, h = this.game.height
     c.scale(this.scale, this.scale)
-    if (this.cathedral.complete && this.cathedral.naturalWidth) {
+    if (this.stageArt?.complete && this.stageArt.naturalWidth) {
       const width = Math.max(w, h * 1.45), height = h
-      c.drawImage(this.cathedral, (w-width)/2, (h-height)/2, width, height)
+      c.drawImage(this.stageArt, (w-width)/2, (h-height)/2, width, height)
       return
     }
     const floor = c.createRadialGradient(w * 0.5, h * 0.45, 8, w * 0.5, h * 0.45, Math.hypot(w, h) * 0.57)
@@ -188,7 +226,17 @@ export class CanvasRenderer {
     c.moveTo(w / 2, h / 2 - 12); c.lineTo(w / 2, h / 2 + 12); c.stroke()
   }
 
+  private refreshBackdrop() {
+    const source = this.game.director.map.config.background
+    if (source === this.backdropName) return
+    this.backdropName = source
+    this.stageArt = artwork(source)
+    this.stageArt.onload = () => this.paintBackdrop()
+    this.paintBackdrop()
+  }
+
   draw(dt: number, hover: Point | null, active: Point | null) {
+    this.refreshBackdrop()
     const c = this.ctx, b = this.canvas
     if (this.game.state !== 'PLAYING' && this.game.state !== 'VICTORY' && this.game.state !== 'GAME_OVER') dt = 0
     this.age += dt
@@ -206,8 +254,24 @@ export class CanvasRenderer {
       c.beginPath(); c.arc(z.x, z.y, z.radius, 0, TAU); c.fill(); c.stroke()
     }
     this.skillGround()
+    this.drawPortals()
     const frozen = this.game.skills.frozen
     for (const zombie of this.game.zombies.values()) this.zombie(zombie, frozen)
+    for (let i = this.departures.length - 1; i >= 0; i--) {
+      const effect = this.departures[i]
+      effect.elapsed += dt
+      const boss = effect.clip === 'boss-death'
+      const duration = boss ? encounterSheets[effect.clip].duration : soulLifetime
+      if (effect.elapsed >= duration) {
+        this.departures.splice(i, 1)
+        continue
+      }
+      const progress = effect.elapsed / duration
+      c.globalAlpha = boss ? 1 : Math.min(1, (1 - progress) * 2.6)
+      this.drawEncounter(effect.clip, encounterSheets[effect.clip].duration * progress,
+        effect.x, effect.y + (boss ? 10 : 10 - progress * 14), boss ? this.bossSize : 27)
+      c.globalAlpha = 1
+    }
     this.meteorProjectile()
     for (let i = this.particles.length - 1; i >= 0; i--) {
       const p = this.particles[i]
@@ -296,14 +360,6 @@ export class CanvasRenderer {
     c.globalAlpha = 1
     this.cursor(hover, active)
     this.drawCastLabel(dt)
-    this.announceTime = Math.max(0, this.announceTime - dt)
-    if (this.announceTime > 0) {
-      c.globalAlpha = Math.min(1, this.announceTime * 4)
-      c.font = '900 ' + Math.min(34, this.game.width / 19) + 'px system-ui'
-      c.textAlign = 'center'; c.strokeStyle = '#141811'; c.lineWidth = 5; c.fillStyle = '#ffc86c'
-      c.strokeText(this.announce, this.game.width / 2, 57); c.fillText(this.announce, this.game.width / 2, 57)
-      c.globalAlpha = 1
-    }
   }
   private skillGround() {
     const c = this.ctx
@@ -378,11 +434,75 @@ export class CanvasRenderer {
     c.globalAlpha = 1
   }
 
+  private drawPortals(){
+    const c=this.ctx
+    for(const p of this.game.director.portals){
+      const def=summons[p.skin], opening=p.state==='OPENING', closing=p.state==='CLOSING'
+      const progress=opening?p.age*def.speed/timing.open:closing?p.age*def.speed/timing.close:1
+      const seq=closing?'close':'opening',size=def.portal*2.5
+      if (p.skin === 'boss' && !closing && !this.reduced) {
+        const glow = c.createRadialGradient(p.x, p.y, 4, p.x, p.y, 112)
+        glow.addColorStop(0, '#b837b6b0'); glow.addColorStop(.5, '#5a14617a'); glow.addColorStop(1, '#5a146100')
+        c.save()
+        c.translate(p.x,p.y)
+        c.scale(1,.55)
+        c.translate(-p.x,-p.y)
+        c.globalAlpha = .35 + Math.min(1,progress) * .55
+        c.fillStyle=glow
+        c.fillRect(p.x-112,p.y-112,224,224)
+        c.restore()
+      }
+      const stamp=(sheet:keyof typeof durations,frame:number,alpha:number)=>{
+        const img=portalSheets[sheet]
+        if(!img.naturalWidth)return
+        c.globalAlpha=alpha
+        c.drawImage(img,frame%6*192,Math.floor(frame/6)*108,192,108,p.x-size*.5,p.y-size*.34,size,size*.5625)
+      }
+      if(closing&&progress<.25)stamp('opening',29,1-progress*4)
+      stamp(seq,portalFrame(seq,progress),closing?Math.min(1,progress*4):1)
+      c.globalAlpha=1
+      if(p.state!=='SUMMONING')continue
+      for(let i=p.next;i<p.targets.length;i++){
+        const t=(p.age-emergenceTime(p.skin,i))/timing.arrival
+        if(t<0||t>=1)continue
+        const dst=p.targets[i], s=(p.skin==='boss'?this.bossSize:50.4*types[def.type].size)*(.45+.55*t)
+        const x=p.x+(dst.x-p.x)*t,y=p.y+(dst.y-p.y)*t
+        c.globalAlpha=t;const sprite=monsters[p.skin]
+        if(p.skin==='boss')this.drawEncounter('boss-idle',0,x,y+10,s)
+        else if(sprite.naturalWidth)c.drawImage(sprite,0,0,128,128,x-s*.5,y-s*.55+6*(1-t),s,s)
+        if(!this.reduced && this.frameTime<25){
+          for(let j=0;j<(def.boss?8:3);j++){c.fillStyle='#f4beff';c.fillRect(x+Math.cos(j*2)*t*14,y-t*(10+j),2,2)}
+        }
+        c.globalAlpha=1
+      }
+    }
+  }
+  private get bossSize() { return 156 * this.game.director.map.bossScale }
+  private drawEncounter(clip: EncounterClip, elapsed: number, x: number, footY: number, size: number) {
+    const { image, ends, duration } = encounterSheets[clip]
+    if (!image.naturalWidth) return
+    const frame = ends.findIndex(end => end > (elapsed % duration))
+    this.ctx.drawImage(image, frame % 6 * 160, Math.floor(frame / 6) * 160, 160, 160,
+      x - size / 2, footY - size * .9, size, size)
+  }
   private zombie(z: Zombie, frozen: boolean) {
     const c = this.ctx, s = types[z.type].size
+    if (z.skin === 'boss') {
+      c.fillStyle = '#030106b0'
+      c.beginPath(); c.ellipse(z.x, z.y + 10, 35, 9, 0, 0, TAU); c.fill()
+      const healing = this.game.bossHealStarted >= 0
+      const clip = healing ? 'boss-heal' : !frozen && Math.hypot(z.vx, z.vy) > 6 ? 'boss-move' : 'boss-idle'
+      const time = frozen ? this.game.skills.freezeStarted : this.game.time
+      const clock = this.reduced ? 0 : healing
+        ? Math.min(.999, (this.game.time-this.game.bossHealStarted)/balance.boss.healTime)*encounterSheets[clip].duration : time
+      this.drawEncounter(clip, Math.max(0,clock), z.x, z.y + 10, this.bossSize)
+      if (frozen) {
+        c.strokeStyle = '#a8e8ff'; c.beginPath(); c.ellipse(z.x, z.y + 10, 40, 13, 0, 0, TAU); c.stroke()
+      }
+      return
+    }
     const t = (frozen ? this.game.skills.freezeStarted : this.game.time) * (z.type === 'runner' ? 19 : 11) + z.phase
-    const variants = z.type === 'normal' ? ['normal','imp','normal','saint','queen'] as const : null
-    const sprite = monsters[variants ? variants[z.id % variants.length] : z.type]
+    const sprite = monsters[z.skin ?? (z.type === 'normal' ? normalSkins[z.id % normalSkins.length] : z.type)]
     const clock = this.reduced ? z.phase : (frozen ? this.game.skills.freezeStarted : this.game.time) + z.phase
     const frame = Math.floor(clock * 10) % 30
     // At stress-test densities, batch plain atlas blits for healthy, unaffected mobs.

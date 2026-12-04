@@ -1,4 +1,6 @@
 import './style.css'
+import './ui/presentation.css'
+import { arenas } from './spawn/ArenaMap'
 import './ui/skill-hud.css'
 import './ui/progression.css'
 import './ui/level-up.css'
@@ -52,6 +54,18 @@ let message = ''
 const selection: LabSelection = { branch: 'destruction', node: 'D01', quantity: 1 }
 const receives = (event: Feedback) => {
   renderer.feedback(event)
+  if (event.kind === 'announce' && event.text) {
+    const tier = b.combo.tiers.findIndex(([threshold, label]) => event.value === threshold && event.text === label)
+    combatAnnouncement(event.text, event.value, tier >= 0 ? 'gold' : 'violet', tier >= 0 ? 2 + tier / 10 : 1)
+  }
+  if (event.kind === 'death') {
+    if (event.skin === 'boss') combatAnnouncement('Boss Slain', undefined, 'gold', 4)
+    else if (game.kills === 1) combatAnnouncement('First Blood', undefined, 'ember')
+    else if (event.critical) combatAnnouncement('Critical Hit', undefined, 'ember')
+  }
+  if (event.kind === 'bossEntrance') combatAnnouncement('Boss Incoming', undefined, 'ember', 3)
+  if (event.kind === 'bossHeal') combatAnnouncement('Boss Healing', undefined, 'venom', 4)
+  if (event.kind === 'bossHealInterrupted') combatAnnouncement('Healing Interrupted', undefined, 'venom', 5)
   if (event.kind === 'skillCast') {
     audio.play(skills[event.skill].audio.cast)
     if (!settings.reduced) skillHud.highlight(event.skill)
@@ -68,6 +82,24 @@ const receives = (event: Feedback) => {
   if (event.kind === 'level' || event.kind === 'upgrade' || event.kind === 'victory' || event.kind === 'defeat') audio.play(event.kind)
 }
 const game = new Game(Math.random, receives)
+let announcementUntil = 0
+let announcementPriority = 0
+let lastComboPunch = -Infinity
+function combatAnnouncement(title: string, count?: number, color = 'violet', priority = 1) {
+  if (game.time < announcementUntil && priority <= announcementPriority) return
+  const node = get('#combat-announcement')
+  const note = count ? '×' + count : ''
+  node.querySelector('strong')!.textContent = title
+  node.querySelector('small')!.textContent = note
+  node.dataset.color = color
+  node.hidden = false
+  announcementUntil = game.time + (priority >= 3 ? 1.3 : .85)
+  announcementPriority = priority
+  node.getAnimations().forEach(animation => animation.cancel())
+  if (!settings.reduced) node.animate([{opacity:0,transform:'translateX(-7px) scale(.92)'},
+    {opacity:1,transform:'scale(1.03)'},{opacity:1,transform:'scale(1)'}],
+    {duration:260,easing:'ease-out'})
+}
 const renderer = new CanvasRenderer(canvas, game)
 const input = new PointerInput(canvas, (x, y) => renderer.screenToWorld(x, y), () => game.state === 'PLAYING', () => {
   input.clear()
@@ -140,7 +172,10 @@ function resultsView() {
   const resultActions = session.status === 'saving' ? '' : session.status === 'error' ?
     actions(button('Retry Saving', 'retry', true), button('Main Menu', 'menu')) :
     actions(button('Play Again', 'start', true), button('Mutation Lab', 'lab'), button('Main Menu', 'menu'))
-  return '<div class="progress-header"><div>' + heading(game.won ? 'Victory' : 'Overrun') +
+  const title = game.won ? 'Victory' : game.infection >= 100 ? 'Overrun' : 'Time Up'
+  return '<div class="progress-header result-heading"><div>' +
+    (!game.won ? '<p class="defeat-label">Defeat</p>' : '') + heading(title) +
+    (!game.won && game.infection < 100 ? '<p>Cathedral Overlord survived the final countdown.</p>' : '') +
     (receipt?.record ? '<p class="record">New personal best</p>' : '') + '</div></div><div class="results-grid"><dl class="summary">' +
     summary.map(([label, value]) => '<div><dt>' + label + '</dt><dd>' + value + '</dd></div>').join('') +
     '</dl><div class="settlement"><h3>Run Settlement</h3><dl>' + lines.map(([label, value], index) =>
@@ -178,6 +213,12 @@ function sync(force = false) {
   panel.classList.toggle('lab-panel', view === 'lab')
   overlay.classList.toggle('level-overlay', game.state === 'LEVEL_UP' && view === 'default')
   overlay.classList.toggle('progress-overlay', progressView)
+  overlay.classList.toggle('menu-scene', game.state === 'MAIN_MENU')
+  overlay.classList.toggle('menu-home', game.state === 'MAIN_MENU' && view === 'default')
+  overlay.classList.toggle('defeat-scene', game.state === 'RESULTS' && !game.won)
+  panel.classList.toggle('defeat-panel', game.state === 'RESULTS' && !game.won && view === 'default')
+  panel.classList.toggle('menu-panel', game.state === 'MAIN_MENU' && view === 'default')
+  panel.classList.toggle('difficulty-panel', view === 'difficulty')
   const profile = profileStore.profile
   if (view === 'settings') {
     panel.innerHTML = settingsView()
@@ -265,6 +306,12 @@ async function start() {
   message = ''
   renderer.clear()
   voice.reset()
+  const selection = import.meta.env.DEV ? new URLSearchParams(location.search).get('arena') : null
+  const arena = arenas.find(item => item.config.background === selection) ?? arenas[Math.floor(Math.random()*arenas.length)]
+  game.director.map.select(arena)
+  announcementUntil = announcementPriority = 0
+  lastCombo = 0
+  lastComboPunch = -Infinity
   game.start(profile.permanentUpgrades, profile.progression.selectedDifficultyId)
   terminal = 0
   input.clear(true)
@@ -450,6 +497,16 @@ window.addEventListener('storage', event => {
 })
 
 window.addEventListener('keydown', event => {
+  const menuButton = document.activeElement?.closest('.menu-actions button')
+  if (menuButton && ['ArrowUp','ArrowDown','Home','End'].includes(event.key)) {
+    const buttons = [...panel.querySelectorAll<HTMLButtonElement>('.menu-actions button')]
+    const index = buttons.findIndex(button => button === menuButton)
+    const next = event.key === 'Home' ? 0 : event.key === 'End' ? buttons.length-1
+      : (index + (event.key === 'ArrowDown' ? 1 : -1) + buttons.length) % buttons.length
+    event.preventDefault()
+    buttons[next]?.focus({preventScroll:true})
+    return
+  }
   if (event.key !== 'Escape') {
     if (event.repeat || event.isComposing || event.ctrlKey || event.altKey || event.metaKey || game.state !== 'PLAYING') return
     const id = skillIds.find(skill => skills[skill].key === event.key)
@@ -470,6 +527,18 @@ window.addEventListener('resize', () => {
 })
 
 function updateHud() {
+  setText('#arena-name', game.state === 'MAIN_MENU' ? 'LOCAL ARCADE' : game.director.map.title.toUpperCase())
+  get('#combat-announcement').hidden = game.state !== 'PLAYING' || game.time >= announcementUntil
+  const bossPanel = get('#boss-hud')
+  const boss = game.activeBoss
+  const arriving = game.director.portals.some(portal => portal.skin === 'boss' && portal.next === 0)
+  bossPanel.hidden = game.state !== 'PLAYING' || (!boss && !arriving)
+  if (!bossPanel.hidden) {
+    setText('#boss-name', boss ? b.boss.name + (game.bossHealStarted >= 0 ? ' · Healing' : '') : b.boss.name + ' approaches')
+    const health = get<HTMLProgressElement>('#boss-health')
+    health.hidden = !boss
+    if (boss) { health.max = boss.maxHp; health.value = boss.hp }
+  }
   if (hud.hidden) return
   setText('#time', duration(Math.ceil(b.duration - game.time - 1e-8)))
   setText('#kills', String(game.kills))
@@ -483,17 +552,19 @@ function updateHud() {
   setText('#infection-value', Math.floor(game.infection) + '%')
   const status = game.infection >= 100 ? 'Overrun' : game.infection >= b.infection.danger ? 'Danger' : game.infection >= b.infection.warning ? 'Warning' : 'Stable'
   setText('#infection-label', 'Infection · ' + status)
-  combo.hidden = game.combo.count === 0
+  combo.hidden = game.state !== 'PLAYING' || game.combo.count === 0
   if (!combo.hidden) {
     setText('#combo strong', '×' + game.combo.count)
     const tier = b.comboVisuals.findIndex(([threshold]) => game.combo.count >= threshold)
-    setText('#combo small', b.comboVisuals[tier][1])
     combo.dataset.intensity = String(4-tier)
     const bar = get<HTMLProgressElement>('#combo progress')
     bar.value = Math.max(0, (game.combo.expires - game.time) / b.combo.timeout)
-    if (lastCombo !== game.combo.count) {
-      combo.classList.remove('bump')
-      requestAnimationFrame(() => combo.classList.add('bump'))
+    if (!settings.reduced && lastCombo !== game.combo.count && game.time >= lastComboPunch + .11) {
+      const number = get('#combo strong')
+      number.getAnimations().forEach(animation => animation.cancel())
+      number.animate([{transform:'scale(.96)'},{transform:'scale(1.16)',offset:.35},{transform:'scale(1)'}],
+        {duration:215,easing:'ease-out'})
+      lastComboPunch = game.time
     }
   }
   lastCombo = game.combo.count
@@ -535,5 +606,7 @@ if (import.meta.env.DEV) {
   void profileReady.then(async () => {
     const { debug } = await import('./ui/debug')
     debug(game, input, renderer, loop, voice, profileStore)
+    const tools = new URLSearchParams(location.search)
+    if(tools.has('mapEditor')) (await import('./ui/SpawnMapEditor')).openMapEditor(game,renderer)
   })
 }

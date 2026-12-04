@@ -1,3 +1,4 @@
+import { SpawnDirector, summons, type Skin } from '../spawn/SpawnDirector'
 import { balance as b, types, upgrades, type UpgradeId, type ZombieType } from '../config/balance'
 import { economy, type UpgradeLevels } from '../config/permanent'
 import type { DifficultyId } from '../config/difficulty'
@@ -5,17 +6,22 @@ import { RunStats } from '../progression/RunStats'
 import { SkillManager, type SkillFeedback } from '../skills/SkillManager'
 import { EventQueue, type Explosion } from './EventQueue'
 import { SpatialHashGrid, segmentDistanceSquared, type Point } from './geometry'
-import { canTransition, ComboSystem, infectionRate, spawnRate, xpNeeded, type State } from './rules'
+import { canTransition, ComboSystem, infectionRate, xpNeeded, type State } from './rules'
 
 export interface Zombie extends Point {
-  id: number; type: ZombieType; hp: number; maxHp: number; radius: number
+  skin?:Skin; id: number; type: ZombieType; hp: number; maxHp: number; radius: number
   vx: number; vy: number; tx: number; ty: number; speed: number; gold: number; xp: number
   turn: number; phase: number; hit: number; alive: boolean; nextHit: number
+  dashAt: number
 }
 interface Zone extends Point { kind: 'toxic' | 'gravity' | 'fire'; radius: number; until: number; next: number; rank: number }
 export type Feedback =
   | SkillFeedback
-  | { kind: 'hit' | 'death' | 'blast' | 'lightning'; x: number; y: number; value: number; radius?: number; color?: string; end?: Point; frozen?: boolean; critical?: boolean; enemy?: ZombieType; chainSize?: number }
+  | { kind: 'bossEntrance' }
+  | { kind: 'bossArrival'; x: number; y: number }
+  | { kind: 'runnerDash'; from: Point; to: Point }
+  | { kind: 'bossHeal' | 'bossHealInterrupted' }
+  | { kind: 'hit' | 'death' | 'blast' | 'lightning'; x: number; y: number; value: number; radius?: number; color?: string; end?: Point; frozen?: boolean; critical?: boolean; enemy?: ZombieType; skin?: Skin; chainSize?: number }
   | { kind: 'announce' | 'level' | 'upgrade' | 'victory' | 'defeat'; text?: string; value?: number }
 
 export class Game {
@@ -60,16 +66,20 @@ export class Game {
   private serial = 0
   private chainSerial = 0
   private readonly chains = new Map<number, { kills: number; pending: number }>()
-  private spawnCredit = 0
-  private formationLeft = 0
-  private origin: Point = { x: 0, y: 0 }
-  private destination: Point = { x: 0, y: 0 }
-  private side = 0
+  readonly director: SpawnDirector
+  bossSpawned = false
+  bossDefeated = false
+  bossHealStarted = -1
+  private bossHealUsed = false
+  private bossEntranceStarted = false
+  activeBoss: Zombie | null = null
+  private resumeBudget = 0
   private lightningAt = 0
   private gravityAt = 0
   private fireAt = 0
 
   constructor(private readonly random = Math.random, private readonly feedback: (event: Feedback) => void = () => {}) {
+    this.director = new SpawnDirector(this,random)
     this.skills = new SkillManager(this, feedback)
   }
   rank(id: UpgradeId) { return this.ranks[id] ?? 0 }
@@ -82,6 +92,10 @@ export class Game {
 
   transition(to: State) {
     if (!canTransition(this.state, to)) return false
+    if (to==='PAUSED') this.resumeBudget=this.director.pendingHorde
+    if (['PAUSED','VICTORY','GAME_OVER','MAIN_MENU','RESULTS'].includes(to)) this.director.reset()
+    if (this.state==='PAUSED' && to==='PLAYING') this.director.queued=this.resumeBudget
+    if (to!=='PAUSED') this.resumeBudget=0
     this.state = to
     return true
   }
@@ -95,9 +109,13 @@ export class Game {
 
   private resetRun() {
     this.clearArena()
+    this.bossSpawned = false
+    this.bossDefeated = this.bossHealUsed = false
+    this.bossHealStarted = -1
+    this.bossEntranceStarted = false
     this.skills.reset()
     this.time = this.kills = this.gold = this.baseGold = this.comboGold = this.longestChain = this.xp = this.infection = 0
-    this.serial = this.chainSerial = this.spawnCredit = this.formationLeft = 0
+    this.serial = this.chainSerial = 0
     this.lightningAt = this.gravityAt = this.fireAt = 0
     this.level = 1
     this.infectionEnabled = true
@@ -106,7 +124,7 @@ export class Game {
     this.combo = new ComboSystem()
     this.stats = { blocked: 0, attempted: b.initial, spawnRate: b.spawn[0][1] * this.runStats.difficulty.spawnMultiplier, infectionRate: 0, generation: 0 }
     for (const upgrade of upgrades) delete this.ranks[upgrade.id]
-    for (let i = 0; i < b.initial; i++) this.spawnFormation()
+    this.director.queued = b.initial
   }
 
   pause() { this.transition('PAUSED') }
@@ -127,77 +145,61 @@ export class Game {
   }
 
   clearArena() {
+    this.director.reset()
+    this.activeBoss = null
+    this.bossHealStarted = -1
     this.zombies.clear()
     this.queue.clear()
     this.chains.clear()
     this.zones.length = 0
     this.skills.clearEffects()
-    this.formationLeft = 0
     this.grid.rebuild(this.zombies.values())
   }
 
   resize(width: number, height: number) {
     const sx = width / this.width, sy = height / this.height
+    const map=this.director.map
+    const anchors=this.director.portals.map(p=>map.normalized(p))
     for (const z of this.zombies.values()) {
       z.x *= sx; z.y *= sy; z.tx *= sx; z.ty *= sy
     }
     for (const zone of this.zones) { zone.x *= sx; zone.y *= sy }
     this.queue.rescale(sx, sy)
     this.skills.resize(sx, sy)
+    map.resize(width,height)
     this.width = width
     this.height = height
-    this.formationLeft = 0
+    for (const z of this.zombies.values()) {
+      if (this.director.map.walk(z,z.radius)) continue
+      const candidates=this.director.map.candidates.filter(p=>this.director.map.walk(p,z.radius))
+      const closest=candidates.reduce<Point|undefined>((a,p)=>!a||Math.hypot(p.x-z.x,p.y-z.y)<Math.hypot(a.x-z.x,a.y-z.y)?p:a,undefined)
+      if(closest)Object.assign(z,closest)
+    }
+    this.grid.rebuild(this.zombies.values())
+    this.director.restoreAnchors(anchors)
   }
 
-  spawn(type: ZombieType, x: number, y: number, target?: Point) {
+  spawn(type: ZombieType, x: number, y: number, target?: Point, skin?: Skin) {
     const config = types[type]
+    const stats = skin === 'boss' ? b.boss : config
     const z: Zombie = {
-      id: ++this.serial, type, x, y, hp: config.hp, maxHp: config.hp, radius: b.baseRadius * config.size,
-      speed: config.speed, gold: config.gold * this.runStats.goldMultiplier, xp: config.xp * this.runStats.xpMultiplier, vx: 0, vy: 0,
+      id: ++this.serial, type, skin, x, y, hp: stats.hp, maxHp: stats.hp, radius: skin === 'boss' ? b.boss.radius : b.baseRadius * config.size,
+      speed: stats.speed, gold: stats.gold * this.runStats.goldMultiplier, xp: stats.xp * this.runStats.xpMultiplier, vx: 0, vy: 0,
       tx: target?.x ?? x, ty: target?.y ?? y, turn: this.time + (target ? Math.hypot(target.x - x, target.y - y) / config.speed : 1),
-      phase: this.random() * Math.PI * 2, alive: true, hit: -1, nextHit: 0,
+      phase: this.random() * Math.PI * 2, alive: true, hit: -1, nextHit: 0, dashAt: this.time + .7,
     }
     this.zombies.set(z.id, z)
+    if (skin === 'boss') {
+      this.activeBoss = z
+      this.bossSpawned = true
+      this.feedback({ kind: 'bossArrival', x, y })
+    }
     return z
-  }
-
-  private spawnFormation() {
-    if (!this.formationLeft) {
-      const ratio = this.random()
-      const base = b.formationSize[ratio < 0.22 ? 0 : ratio < 0.56 ? 1 : ratio < 0.88 ? 2 : 3]
-      this.formationLeft = Math.ceil(base * (1 + this.runStats.difficulty.density) - 1e-9)
-      this.side = Math.floor(this.random() * 4)
-      const horizontal = this.side < 2
-      const lane = this.random()
-      this.origin = {
-        x: horizontal ? lane * this.width : this.side === 2 ? 0 : this.width,
-        y: horizontal ? this.side === 0 ? 0 : this.height : lane * this.height,
-      }
-      this.destination = { x: this.width * (0.2 + this.random() * 0.6), y: this.height * (0.2 + this.random() * 0.6) }
-    }
-    const offset = (this.random() - 0.5) * b.formationSpacing * Math.min(5, this.formationLeft) / (1 + this.runStats.difficulty.density)
-    const x = Math.max(0, Math.min(this.width, this.origin.x + (this.side < 2 ? offset : 0)))
-    const y = Math.max(0, Math.min(this.height, this.origin.y + (this.side >= 2 ? offset : 0)))
-    const candidates = (Object.keys(types) as ZombieType[]).filter(type => types[type].unlock <= this.time)
-    const totalWeight = candidates.reduce((sum, type) => sum + types[type].weight, 0)
-    const natural = (totalWeight - types.normal.weight) / totalWeight
-    const elite = natural > 0 ? Math.min(1, natural + this.runStats.difficulty.elite) : 0
-    const roll = this.random()
-    let type: ZombieType = 'normal'
-    if (roll >= 1 - elite && elite > 0) {
-      let weighted = ((roll - (1 - elite)) / elite) * (totalWeight - types.normal.weight)
-      for (const candidate of candidates) {
-        if (candidate === 'normal') continue
-        weighted -= types[candidate].weight
-        if (weighted < 0) { type = candidate; break }
-      }
-    }
-    this.spawn(type, x, y, this.destination)
-    this.formationLeft--
   }
 
   private move(dt: number) {
     for (const z of this.zombies.values()) {
+      if (z === this.activeBoss && this.bossHealStarted >= 0) continue
       const distance = Math.hypot(z.tx - z.x, z.ty - z.y)
       if (this.time >= z.turn || distance < z.radius) {
         const angle = this.random() * Math.PI * 2
@@ -223,13 +225,24 @@ export class Game {
           z.vx += gx * pull; z.vy += gy * pull
         }
       }
-      z.x = Math.max(z.radius, Math.min(this.width - z.radius, z.x + z.vx * dt))
-      z.y = Math.max(z.radius, Math.min(this.height - z.radius, z.y + z.vy * dt))
+      const map=this.director.map, floating=z.skin?summons[z.skin].floating:false
+      const next={x:z.x+z.vx*dt,y:z.y+z.vy*dt}
+      if(map.walk(next,z.radius,floating)){z.x=next.x;z.y=next.y}
+      else {
+        const slideX=map.walk({x:next.x,y:z.y},z.radius,floating)
+        if(slideX)z.x=next.x
+        if(map.walk({x:z.x,y:next.y},z.radius,floating))z.y=next.y
+        z.turn=this.time;z.tx=z.x;z.ty=z.y
+      }
     }
   }
 
   damage(z: Zombie, amount: number, source?: Pick<Explosion, 'chainId' | 'generation' | 'noSecondary' | 'secondary'>, criticalHit = false) {
     if (!z.alive || !this.zombies.has(z.id) || !Number.isFinite(amount) || amount <= 0) return false
+    if (z === this.activeBoss && this.bossHealStarted >= 0) {
+      this.bossHealStarted = -1
+      this.feedback({kind:'bossHealInterrupted'})
+    }
     const remaining = z.hp - amount
     z.hp = remaining > 1e-9 ? remaining : 0
     z.hit = this.time
@@ -239,6 +252,10 @@ export class Game {
     }
     z.alive = false
     this.zombies.delete(z.id)
+    if (z === this.activeBoss) {
+      this.activeBoss = null
+      this.bossDefeated = true
+    }
     this.kills++
     this.xp += z.xp
     this.baseGold += z.gold
@@ -254,7 +271,7 @@ export class Game {
     this.longestChain = Math.max(this.longestChain, chain.kills)
     if (label) this.feedback({ kind: 'announce', text: label, value: chain.kills })
     const radius = this.blastRadius * types[z.type].blast
-    this.feedback({ kind: 'death', x: z.x, y: z.y, value: z.gold, radius, color: types[z.type].color, frozen: this.skills.frozen, critical: criticalHit, enemy: z.type, chainSize: chain.kills })
+    this.feedback({ kind: 'death', x: z.x, y: z.y, value: z.gold, radius, color: types[z.type].color, frozen: this.skills.frozen, critical: criticalHit, enemy: z.type, skin: z.skin, chainSize: chain.kills })
     if (!propagated || this.random() < this.chainChance) {
       const critical = this.rank('critical') > 0 && this.random() < this.rank('critical') * b.special.critical
       const event = {
@@ -313,24 +330,48 @@ export class Game {
   }
 
   private near(p: Point, radius: number) {
-    const padding = radius + b.baseRadius * types.tank.size
+    const padding = radius + (this.activeBoss?.radius ?? b.baseRadius * types.tank.size)
     return this.grid.query(p.x - padding, p.y - padding, p.x + padding, p.y + padding)
   }
 
   private sweep(path: readonly Point[]) {
     const radius = this.cursorRadius
-    const pad = radius + b.baseRadius * types.tank.size
+    const pad = radius + (this.activeBoss?.radius ?? b.baseRadius * types.tank.size)
     for (let i = 0; i < path.length; i++) {
       const a = path[Math.max(0, i - 1)], end = path[i]
       const candidates = this.grid.query(Math.min(a.x, end.x) - pad, Math.min(a.y, end.y) - pad, Math.max(a.x, end.x) + pad, Math.max(a.y, end.y) + pad)
       for (const z of candidates) {
         if (!z.alive || this.time + 1e-8 < z.nextHit || segmentDistanceSquared(z, a, end) > (radius + z.radius) ** 2) continue
+        if (z.type === 'runner' && this.dashRunner(z, a, end)) continue
         z.nextHit = this.time + this.pulseInterval
         const critical = this.runStats.criticalChance
         const multiplier = critical > 0 && this.random() < critical ? economy.criticalMultiplier : 1
         this.damage(z, this.cursorDamage * multiplier, undefined, multiplier > 1)
       }
     }
+  }
+
+  private dashRunner(z: Zombie, a: Point, end: Point) {
+    if (this.skills.frozen || this.time < z.dashAt) return false
+    z.dashAt = this.time + b.runnerDash.cooldown
+    if (this.random() >= b.runnerDash.chance) return false
+    const dx = end.x-a.x, dy = end.y-a.y
+    const length = Math.hypot(dx,dy)
+    const nx = length ? -dy/length : 1, ny = length ? dx/length : 0
+    const side = (z.x-a.x)*nx+(z.y-a.y)*ny >= 0 ? 1 : -1
+    const from = {x:z.x,y:z.y}
+    const map = this.director.map
+    for (const direction of [side,-side]) {
+      const x = nx*direction*b.runnerDash.distance, y = ny*direction*b.runnerDash.distance
+      const to = {x:z.x+x,y:z.y+y}
+      if (![.25,.5,.75,1].every(t=>map.walk({x:z.x+x*t,y:z.y+y*t},z.radius))) continue
+      Object.assign(z,{...to,tx:to.x,ty:to.y,vx:0,vy:0,turn:this.time,nextHit:this.time+.15})
+      // The swipe is currently iterating the grid's query array.
+      this.grid.relocate(z,from)
+      this.feedback({kind:'runnerDash',from,to})
+      return true
+    }
+    return false
   }
 
   private zone(p: Point, kind: Zone['kind'], radius: number, duration: number, rank: number) {
@@ -425,23 +466,18 @@ export class Game {
   step(dt: number, paths: readonly (readonly Point[])[] = [], active: Point | null = null, eventBudget = b.eventBudget) {
     if (this.state !== 'PLAYING' || dt <= 0) return eventBudget
     this.time = Math.min(b.duration, this.time + dt)
-    if (this.combo.count && this.time >= this.combo.expires) this.settleCombo()
-    this.stats.spawnRate = spawnRate(this.time) * this.runStats.difficulty.spawnMultiplier
-    this.spawnCredit += this.stats.spawnRate * dt
-    let blocked = 0
-    const cap = this.tainted ? Math.max(b.cap, this.zombies.size) : b.cap
-    while (this.spawnCredit >= 1) {
-      this.spawnCredit--
-      this.stats.attempted++
-      if (this.zombies.size < cap) this.spawnFormation()
-      else blocked++
+    if (!this.bossEntranceStarted && !this.bossSpawned && this.time >= b.duration - b.boss.finalSeconds) {
+      this.bossEntranceStarted = true
+      this.clearArena()
+      this.feedback({ kind: 'bossEntrance' })
     }
-    this.stats.blocked += blocked
+    if (this.combo.count && this.time >= this.combo.expires) this.settleCombo()
+    const blocked=this.director.tick(dt,active)
     this.stats.infectionRate = infectionRate(this.zombies.size, blocked / dt, b.cap)
     if (this.stats.infectionRate > 0) this.stats.infectionRate *= this.runStats.infectionGrowth
     if (this.infectionEnabled) this.infection = Math.max(0, Math.min(100, this.infection + this.stats.infectionRate * dt))
     if (this.infection >= 100 || this.time >= b.duration - 1e-8) {
-      this.finish(this.infection < 100)
+      this.finish(this.infection < 100 && this.bossDefeated)
       return eventBudget
     }
     if (!this.skills.frozen) this.move(dt)
@@ -454,6 +490,18 @@ export class Game {
     const specialPath = paths[paths.length - 1] ?? []
     this.specials(specialPath, active)
     this.skills.update()
+    const boss = this.activeBoss
+    if (boss && this.skills.frozen && this.bossHealStarted >= 0) this.bossHealStarted += dt
+    if (boss && !this.skills.frozen) {
+      if (!this.bossHealUsed && boss.hp <= boss.maxHp*.5) {
+        this.bossHealUsed = true
+        this.bossHealStarted = this.time
+        this.feedback({kind:'bossHeal'})
+      } else if (this.bossHealStarted >= 0 && this.time-this.bossHealStarted >= b.boss.healTime) {
+        boss.hp = Math.min(boss.maxHp,boss.hp+boss.maxHp*b.boss.healFraction)
+        this.bossHealStarted = -1
+      }
+    }
     if (this.xp + 1e-8 < xpNeeded(this.level)) remaining = this.applyExplosions(remaining)
     this.checkLevel()
     return remaining

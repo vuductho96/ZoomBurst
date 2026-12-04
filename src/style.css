@@ -43,3 +43,6 @@ h1,h2,p{margin:0}.mark{color:var(--lime);font-size:43px;line-height:1;margin-bot
 .combo small{font:700 10px Georgia,serif;letter-spacing:.11em;color:#ffdead}.combo[data-intensity="2"] strong,.combo[data-intensity="3"] strong,.combo[data-intensity="4"] strong{color:#fff1d0;text-shadow:0 0 11px #ff743c;font-size:34px}
 .combo[data-intensity="4"]:after,.combo[data-intensity="3"]:after{content:"✦";position:absolute;left:-5px;top:0;color:#ffcf77}
 @media(max-width:590px){.combo strong{font-size:21px}.combo{right:4px;min-width:62px}.game .skill-icon{width:19px;height:19px}}
+.boss-hud{position:absolute;left:50%;top:10px;transform:translateX(-50%);width:min(52%,310px);padding:5px 9px;text-align:center;background:#210f20ed;border:1px solid #ccaf74;border-radius:4px;color:#ffe3ab;pointer-events:none}
+.boss-hud strong{font:700 clamp(10px,2vw,15px)/1.2 Georgia,serif;letter-spacing:.08em;text-transform:uppercase}
+.boss-hud progress{margin-top:4px;color:#ea536d;background:#341726}

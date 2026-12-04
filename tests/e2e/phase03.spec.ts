@@ -99,7 +99,7 @@ async function meteorFarm(page: Page, count: number, expectedRunKills: number) {
 async function finishRun(page: Page, won: boolean) {
   await page.evaluate(won => {
     const { game } = (window as unknown as { zomburst: Hooks }).zomburst;
-    if (won) { game.time = 299.99; return; }
+    if (won) { Object.assign(game, { bossDefeated:true, time:299.99 }); return; }
     game.clearArena();
     for (let index = 0; index < 500; index++) game.spawn('normal', 150 + index % 30, 150);
     game.infection = 99.99;

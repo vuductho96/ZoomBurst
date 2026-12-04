@@ -1,5 +1,8 @@
 export const balance = {
   duration: 300, initial: 30, cap: 500, stressCap: 1000,
+  boss: { finalSeconds: 10, hp: 72, radius: 41, speed: 22, gold: 60, xp: 20, name: 'Cathedral Overlord',
+    healTime: 1.05, healFraction: .2 },
+  runnerDash: { chance: .30, cooldown: 3.2, distance: 45 },
   step: 1 / 60, clamp: 0.1, eventBudget: 85, cellSize: 72,
   cursor: { radius: 24, damage: 1, interval: 0.1, minimum: 0.034 },
   blast: { radius: 35, damage: 1, duration: 0.35, chance: 0.7, delay: 0.08 },

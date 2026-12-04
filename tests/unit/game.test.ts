@@ -142,19 +142,21 @@ describe('progression and run rules', () => {
     const game = new Game()
     expect(game.transition('LEVEL_UP')).toBe(false)
     game.start()
-    expect(game.zombies.size).toBe(balance.initial)
+    expect(game.zombies.size).toBe(0)
+    expect(game.director.pending).toBe(balance.initial)
     game.pause()
     game.step(1)
     expect(game.time).toBe(0)
     game.start()
     expect(game.state).toBe('PAUSED')
     game.resume()
+    game.bossDefeated = true
     game.time = balance.duration - dt / 2
     game.step(dt)
     expect(game.state).toBe('VICTORY')
     game.results()
     game.start()
-    expect([game.state, game.time, game.zombies.size]).toEqual(['PLAYING', 0, balance.initial])
+    expect([game.state, game.time, game.director.pending]).toEqual(['PLAYING', 0, balance.initial])
   })
 
   it('loses when capped population drives infection to 100 percent', () => {

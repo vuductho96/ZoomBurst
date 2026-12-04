@@ -20,12 +20,22 @@ export class SpatialHashGrid<T extends Point> {
     }
     this.buckets.clear()
     this.queries = 0
-    for (const item of items) {
+    for (const item of items) this.insert(item)
+  }
+  insert(item:T) {
       const key = this.key(Math.floor(item.x / this.size), Math.floor(item.y / this.size))
       let bucket = this.buckets.get(key)
       if (!bucket) this.buckets.set(key, bucket = this.unused.pop() ?? [])
       bucket.push(item)
-    }
+  }
+  relocate(item:T, from:Point) {
+    const oldX=Math.floor(from.x/this.size), oldY=Math.floor(from.y/this.size)
+    if(oldX===Math.floor(item.x/this.size)&&oldY===Math.floor(item.y/this.size))return
+    const bucket=this.buckets.get(this.key(oldX,oldY))
+    const index=bucket?.indexOf(item) ?? -1
+    if(index<0)return
+    bucket!.splice(index,1)
+    this.insert(item)
   }
   query(minX: number, minY: number, maxX: number, maxY: number) {
     this.queries++

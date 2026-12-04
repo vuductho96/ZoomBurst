@@ -22,7 +22,11 @@
   </section>
   <section id="field" aria-label="Game arena">
     <canvas id="arena" aria-label="Hold and drag across zombies to detonate them"></canvas>
-    <div class="combo" id="combo" hidden><strong></strong><small>COMBO</small><progress aria-label="Combo time remaining" max="1" value="1"></progress></div>
+    <div class="boss-hud" id="boss-hud" hidden><strong id="boss-name"></strong><progress id="boss-health" aria-label="Boss health"></progress></div>
+    <div class="combat-feedback">
+      <div class="combo" id="combo" hidden><strong></strong><small>Combo</small><progress aria-label="Combo time remaining" max="1" value="1"></progress></div>
+      <div id="combat-announcement" class="combat-announcement" role="status" hidden><strong></strong><small></small></div>
+    </div>
     <div id="skill-notice" class="skill-notice" role="status" hidden></div>
     <div class="overlay" id="overlay">
       <section id="panel" class="panel" aria-labelledby="panel-title"></section>
@@ -40,7 +44,7 @@
       <p id="mic-privacy">Voice can send audio to your browser’s service and may need internet.</p>
     </div>
   </section>
-  <footer><span>HOLD + DRAG TO DETONATE</span><span>LOCAL ARCADE</span></footer>
+  <footer><span>HOLD + DRAG TO DETONATE</span><span id="arena-name">LOCAL ARCADE</span></footer>
 </main>
 <script type="module" src="/src/main.ts"></script>
 </body>

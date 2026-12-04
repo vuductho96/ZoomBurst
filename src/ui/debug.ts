@@ -11,7 +11,9 @@ export function debug(game: Game, input: PointerInput, renderer: CanvasRenderer,
   const stress = (count: number) => {
     game.tainted = true
     for (let i = 0; i < count && game.zombies.size < balance.stressCap; i++) {
-      game.spawn('normal', Math.random() * game.width, Math.random() * game.height)
+      const map=game.director.map
+      const p=map.candidates[Math.floor(Math.random()*map.candidates.length)]
+      if(p && map.walk(p,10)) game.spawn('normal', p.x, p.y)
     }
   }
   Object.assign(window, { zomburst: { game, input, renderer, loop, stress, voice, profileStore } })
@@ -35,7 +37,7 @@ export function debug(game: Game, input: PointerInput, renderer: CanvasRenderer,
     controls.append(button)
   }
   const time = document.createElement('input')
-  time.type = 'number'; time.min = '0'; time.max = '300'; time.value = '0'; time.style.width = '54px'; time.setAttribute('aria-label', 'Run time in seconds')
+  time.type = 'number'; time.min = '0'; time.max = String(balance.duration); time.value = '0'; time.style.width = '54px'; time.setAttribute('aria-label', 'Run time in seconds')
   const set = document.createElement('button')
   set.textContent = 'Set run time'
   set.onclick = () => {

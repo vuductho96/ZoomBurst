@@ -214,6 +214,7 @@ test('unsupported recognition leaves keyboard and button skills playable', async
   await setupSpeech(page, 'unsupported');
   await openRun(page);
   await expect(micStatus(page)).toHaveText(/unsupported/i);
+  await expect.poll(() => page.evaluate(() => window.zomburst.game.zombies.size)).toBeGreaterThan(0);
   await page.keyboard.press('3');
   await expect.poll(async () => (await snapshot(page)).frozen).toBe(true);
   await skill(page, 'thunder').click();
@@ -327,7 +328,7 @@ test('pauses, resumes, opts out, and isolates old callbacks from a new run', asy
     h.speechMock.captureResult();
     h.zomburst.game.time = 299.99;
   });
-  await expect(page.getByRole('heading', { name: /victory/i })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /time up/i })).toBeVisible();
   await page.getByRole('button', { name: 'Play Again', exact: true }).click();
   await expect(micStatus(page)).toHaveText(/off/i);
   await page.evaluate(() => (window as unknown as { speechMock: Mock }).speechMock.emitLate());
