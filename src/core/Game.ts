@@ -20,8 +20,9 @@ export type Feedback =
   | { kind: 'bossEntrance' }
   | { kind: 'bossArrival'; x: number; y: number }
   | { kind: 'runnerDash'; from: Point; to: Point }
+  | { kind: 'chainLink'; from: Point; to: Point; generation: number }
   | { kind: 'bossHeal' | 'bossHealInterrupted' }
-  | { kind: 'hit' | 'death' | 'blast' | 'lightning'; x: number; y: number; value: number; radius?: number; color?: string; end?: Point; frozen?: boolean; critical?: boolean; enemy?: ZombieType; skin?: Skin; chainSize?: number }
+  | { kind: 'hit' | 'death' | 'blast' | 'lightning'; x: number; y: number; value: number; radius?: number; color?: string; end?: Point; frozen?: boolean; critical?: boolean; enemy?: ZombieType; skin?: Skin; chainSize?: number; direction?: number }
   | { kind: 'announce' | 'level' | 'upgrade' | 'victory' | 'defeat'; text?: string; value?: number }
 
 export class Game {
@@ -237,7 +238,7 @@ export class Game {
     }
   }
 
-  damage(z: Zombie, amount: number, source?: Pick<Explosion, 'chainId' | 'generation' | 'noSecondary' | 'secondary'>, criticalHit = false) {
+  damage(z: Zombie, amount: number, source?: Pick<Explosion, 'chainId' | 'generation' | 'noSecondary' | 'secondary'>, criticalHit = false, direction?: number) {
     if (!z.alive || !this.zombies.has(z.id) || !Number.isFinite(amount) || amount <= 0) return false
     if (z === this.activeBoss && this.bossHealStarted >= 0) {
       this.bossHealStarted = -1
@@ -247,7 +248,7 @@ export class Game {
     z.hp = remaining > 1e-9 ? remaining : 0
     z.hit = this.time
     if (z.hp) {
-      this.feedback({ kind: 'hit', x: z.x, y: z.y, value: amount, critical: criticalHit })
+      this.feedback({ kind: 'hit', x: z.x, y: z.y, value: amount, critical: criticalHit, direction })
       return false
     }
     z.alive = false
@@ -271,7 +272,7 @@ export class Game {
     this.longestChain = Math.max(this.longestChain, chain.kills)
     if (label) this.feedback({ kind: 'announce', text: label, value: chain.kills })
     const radius = this.blastRadius * types[z.type].blast
-    this.feedback({ kind: 'death', x: z.x, y: z.y, value: z.gold, radius, color: types[z.type].color, frozen: this.skills.frozen, critical: criticalHit, enemy: z.type, skin: z.skin, chainSize: chain.kills })
+    this.feedback({ kind: 'death', x: z.x, y: z.y, value: z.gold, radius, color: types[z.type].color, frozen: this.skills.frozen, critical: criticalHit, enemy: z.type, skin: z.skin, chainSize: chain.kills, direction })
     if (!propagated || this.random() < this.chainChance) {
       const critical = this.rank('critical') > 0 && this.random() < this.rank('critical') * b.special.critical
       const event = {
@@ -321,7 +322,11 @@ export class Game {
       const chain = this.chains.get(event.chainId)!
       this.stats.generation = Math.max(this.stats.generation, event.generation)
       for (const z of this.near(event, event.radius)) {
-        if ((z.x - event.x) ** 2 + (z.y - event.y) ** 2 <= (event.radius + z.radius) ** 2) this.damage(z, event.damage, event, event.critical)
+        const distance = (z.x - event.x) ** 2 + (z.y - event.y) ** 2
+        if (distance <= (event.radius + z.radius) ** 2) {
+          if (distance > 4) this.feedback({kind:'chainLink',from:event,to:z,generation:event.generation})
+          this.damage(z, event.damage, event, event.critical, Math.atan2(z.y-event.y,z.x-event.x))
+        }
       }
       if (!--chain.pending) this.chains.delete(event.chainId)
       if (this.xp + 1e-8 >= xpNeeded(this.level)) return budget - 1
@@ -346,7 +351,7 @@ export class Game {
         z.nextHit = this.time + this.pulseInterval
         const critical = this.runStats.criticalChance
         const multiplier = critical > 0 && this.random() < critical ? economy.criticalMultiplier : 1
-        this.damage(z, this.cursorDamage * multiplier, undefined, multiplier > 1)
+        this.damage(z, this.cursorDamage * multiplier, undefined, multiplier > 1, a === end ? undefined : Math.atan2(end.y-a.y,end.x-a.x))
       }
     }
   }

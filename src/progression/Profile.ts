@@ -3,11 +3,13 @@ import { economy, type NodeId, type UpgradeLevels } from '../config/permanent'
 import { skillIds, type SkillId } from '../config/skills'
 import { voiceLanguages, type VoiceLanguage } from '../config/voice'
 import { selectedDifficulty } from './Difficulty'
+import { isVfxQuality, type VfxQuality } from '../config/vfx'
 import { unmet, upgradeRegistry } from './UpgradeRegistry'
 
 export const PROFILE_VERSION = 1
 export interface Settings {
   volume: number; mute: boolean; shake: boolean; reduced: boolean; vibration: boolean; language: VoiceLanguage
+  vfx?: VfxQuality
 }
 export interface PlayerProfile {
   schemaVersion: typeof PROFILE_VERSION
@@ -52,6 +54,7 @@ export function parseSettings(value: unknown, fallback: Settings): Settings {
     shake: typeof value.shake === 'boolean' ? value.shake : fallback.shake,
     reduced: typeof value.reduced === 'boolean' ? value.reduced : fallback.reduced,
     vibration: typeof value.vibration === 'boolean' ? value.vibration : fallback.vibration,
+    ...(isVfxQuality(value.vfx) ? { vfx: value.vfx } : fallback.vfx ? { vfx: fallback.vfx } : {}),
     language: typeof value.language === 'string' && Object.hasOwn(voiceLanguages, value.language) ? value.language as VoiceLanguage : fallback.language,
   }
 }

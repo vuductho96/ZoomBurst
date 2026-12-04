@@ -6,6 +6,7 @@ import './ui/progression.css'
 import './ui/level-up.css'
 import { upgradeCards } from './ui/upgradeCards'
 import { balance as b, upgrades, type UpgradeId } from './config/balance'
+import { isVfxQuality, vfxQuality } from './config/vfx'
 import { Game, type Feedback } from './core/Game'
 import { GameLoop } from './core/GameLoop'
 import { xpNeeded, type State } from './core/rules'
@@ -131,6 +132,7 @@ function applySettings() {
   audio.update()
   renderer.screenShake = settings.shake
   renderer.reduced = settings.reduced
+  renderer.vfxQuality = settings.vfx ?? 'High'
 }
 applySettings()
 document.addEventListener('pointerdown', () => audio.unlock(), { once: true })
@@ -149,6 +151,8 @@ function settingsView() {
   return heading('Settings') + '<div class="settings"><label>Master volume<input type="range" data-setting="volume" min="0" max="1" step=".01" value="' +
     settings.volume + '"></label>' + toggle('mute', 'Mute') + toggle('shake', 'Screen shake') + toggle('reduced', 'Reduced effects') +
     (typeof navigator.vibrate === 'function' ? toggle('vibration', 'Vibration') : '') +
+    '<label>VFX quality<select data-setting="vfx">' + vfxQuality.map(quality =>
+      '<option' + (quality === (settings.vfx ?? 'High') ? ' selected' : '') + '>' + quality + '</option>').join('') + '</select></label>' +
     '<label>Recognition language<select data-setting="language">' + Object.entries(voiceLanguages).map(([code, entry]) =>
       '<option value="' + code + '"' + (code === settings.language ? ' selected' : '') + '>' + entry.name + '</option>').join('') +
     '</select></label></div><p class="settings-privacy">Browser speech recognition may send audio for processing and require internet.</p>' +
@@ -367,6 +371,7 @@ async function changeDifficulty(id: DifficultyId) {
 
 function settingsFromProfile() {
   Object.assign(settings, profileStore.profile.settings)
+  settings.vfx = profileStore.profile.settings.vfx
   voice.setLanguage(settings.language)
   applySettings()
 }
@@ -460,10 +465,11 @@ panel.addEventListener('input', event => {
   const field = event.target as HTMLInputElement | HTMLSelectElement
   const key = field.dataset.setting as keyof Settings
   if (key === 'volume') settings.volume = Number(field.value)
+  else if (key === 'vfx' && isVfxQuality(field.value)) settings.vfx = field.value
   else if (key === 'language' && Object.hasOwn(voiceLanguages, field.value)) {
     settings.language = field.value as VoiceLanguage
     voice.setLanguage(settings.language)
-  } else if (field instanceof HTMLInputElement && key && key !== 'language') settings[key] = field.checked
+  } else if (field instanceof HTMLInputElement && key && key !== 'language' && key !== 'vfx') settings[key] = field.checked
   else return
   applySettings()
 })
@@ -608,5 +614,6 @@ if (import.meta.env.DEV) {
     debug(game, input, renderer, loop, voice, profileStore)
     const tools = new URLSearchParams(location.search)
     if(tools.has('mapEditor')) (await import('./ui/SpawnMapEditor')).openMapEditor(game,renderer)
+    if(tools.has('vfxPreview')) (await import('./ui/VfxPreview')).installVfxPreview(game,renderer,()=>sync())
   })
 }
